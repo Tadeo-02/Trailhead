@@ -56,6 +56,12 @@ Sentence case everywhere; no all-caps labels.
 - `.field` label + input/textarea + optional `.error`
 - `.muted` secondary text
 
+## Wide views
+
+The Card Table board breaks out of `.wrap` to the full window width and
+scrolls sideways, with its first column lined up with the page content.
+`body` clips horizontal overflow so only the board scrolls.
+
 ## Illustrations
 
 `src/lib/components/ToolSketch.svelte` draws each tool in a 200×200 box
