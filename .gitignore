@@ -27,3 +27,6 @@ vite.config.ts.timestamp-*
 
 # Docs & Files uploads
 /uploads
+
+# Test coverage
+/coverage

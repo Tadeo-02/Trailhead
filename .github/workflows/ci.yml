@@ -10,8 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: local.db
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history so SonarQube Cloud can tell new code from old.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -19,5 +23,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run check
-      - run: npm test
+      - run: npm test -- --coverage
       - run: npm run build
+      # Skipped until the SONAR_TOKEN secret is set (and on fork PRs, which can't read it).
+      - name: SonarQube Cloud scan
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v8
