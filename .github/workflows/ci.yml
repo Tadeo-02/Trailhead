@@ -8,6 +8,8 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: local.db
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
