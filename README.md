@@ -22,6 +22,13 @@ npm run db:push             # create the SQLite schema
 npm run dev -- --open
 ```
 
+To run the production build, `adapter-node` needs to know the public URL so form posts pass its CSRF check:
+
+```sh
+npm run build
+DATABASE_URL=local.db ORIGIN=http://localhost:3000 node build
+```
+
 ## Scripts
 
 | Command             | What it does                         |
@@ -40,3 +47,15 @@ npm run dev -- --open
 - `src/lib/server/db/` — Drizzle client and schema
 - `src/routes/` — pages and endpoints
 - `src/lib/` — shared code (`*.spec.ts` files are unit tests)
+- `src/lib/tools.ts` — the catalog of project tools (to-dos, message board, chat…)
+- `src/lib/server/project-store.ts` — project queries; `projects.ts` binds them to the app database
+
+## Routes
+
+| Path                      | Page                                        |
+| ------------------------- | ------------------------------------------- |
+| `/`                       | Home: pinned projects, then all projects    |
+| `/projects/new`           | Create a project and pick its tools         |
+| `/projects/[id]`          | Project page with its switched-on tools     |
+| `/projects/[id]/settings` | Rename, switch tools on/off, delete         |
+| `/projects/[id]/[tool]`   | Placeholder until a tool gets its own route |
