@@ -4,7 +4,8 @@ import {
 	primaryKey,
 	sqliteTable,
 	text,
-	uniqueIndex
+	uniqueIndex,
+	type AnySQLiteColumn
 } from 'drizzle-orm/sqlite-core';
 
 // Every tool (to-dos, message board, chat, docs…) hangs off a project.
@@ -309,3 +310,57 @@ export const checkinAnswer = sqliteTable(
 
 export type CheckinQuestion = typeof checkinQuestion.$inferSelect;
 export type CheckinAnswer = typeof checkinAnswer.$inferSelect;
+
+// Docs & Files: a project's folders, and the docs, uploaded files and external links in them.
+// A null folderId means the item sits at the top level. Deleting a folder deletes what's inside.
+export const docsFolder = sqliteTable(
+	'docs_folder',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		parentId: text('parent_id').references((): AnySQLiteColumn => docsFolder.id, {
+			onDelete: 'cascade'
+		}),
+		name: text('name').notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('docs_folder_project_idx').on(t.projectId, t.parentId)]
+);
+
+export const docsItem = sqliteTable(
+	'docs_item',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		folderId: text('folder_id').references(() => docsFolder.id, { onDelete: 'cascade' }),
+		kind: text('kind', { enum: ['doc', 'file', 'link'] }).notNull(),
+		title: text('title').notNull(),
+		// doc: Markdown source. file and link: an optional note.
+		body: text('body').notNull().default(''),
+		// link: the external URL.
+		url: text('url'),
+		// file: the original name, its type and size. The bytes live on disk under
+		// UPLOADS_DIR/<projectId>/<id>, never in the database.
+		fileName: text('file_name'),
+		mimeType: text('mime_type'),
+		size: integer('size'),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date()),
+		updatedAt: integer('updated_at', { mode: 'timestamp' })
+	},
+	(t) => [index('docs_item_project_idx').on(t.projectId, t.folderId)]
+);
+
+export type DocsFolder = typeof docsFolder.$inferSelect;
+export type DocsItem = typeof docsItem.$inferSelect;

@@ -73,6 +73,14 @@ with round-capped strokes in `--sketch`, roughened by an SVG displacement
 filter so they look hand-drawn. "Text" is a zigzag scribble, never real
 words. A new tool gets a new sketch in the same style.
 
+## Docs & Files
+
+Folders, docs, files and links sit in one grid of 4:3 tiles with the title
+under each tile, like the tool tiles. Images show a thumbnail, docs a muted
+excerpt, and everything else a small hand-drawn mark from
+`src/lib/components/DocsIcon.svelte` (same rough filter, strokes in
+`--muted`, a file's extension in `--tool`).
+
 ## Hill chart
 
 `src/lib/components/HillChart.svelte` draws the hill with the same rough
