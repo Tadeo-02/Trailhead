@@ -116,6 +116,22 @@ The shortcut runs the Node that ran the installer. If you switch Node installs (
 
 On Arch, the tray needs a panel with a StatusNotifierItem tray, which Waybar has (the `tray` module, on by default in Omarchy). Without one, Trailhead runs the same, just without the icon.
 
+## AI agents (MCP server)
+
+Trailhead includes a local [MCP](https://modelcontextprotocol.io) server, so coding agents such as Claude Code can list projects, read a project overview, pick up and move cards, check off to-dos, post messages and check-in answers, and keep docs current. It uses the same database as the app (including the desktop app's data folder). Register it once with your agent, using the absolute path to your checkout:
+
+```sh
+# Arch Linux
+claude mcp add --scope user trailhead -- node ~/Projects/Trailhead/src/mcp/start.js
+```
+
+```powershell
+# Windows (PowerShell)
+claude mcp add --scope user trailhead -- node "$HOME\Projects\Trailhead\src\mcp\start.js"
+```
+
+See [AGENTS.md](AGENTS.md) for other MCP clients, the full list of tools, and how to link a code repository to its Trailhead project.
+
 ## Scripts
 
 | Command             | What it does                         |
@@ -129,6 +145,7 @@ On Arch, the tray needs a panel with a StatusNotifierItem tray, which Waybar has
 | `npm run db:push`   | Sync the schema to the database      |
 | `npm run db:studio` | Browse the database                  |
 | `npm run update`    | Update the desktop app (see above)   |
+| `npm run mcp`       | Start the MCP server on stdio        |
 
 `npm test -- --coverage` writes a coverage report to `coverage/` (open `coverage/lcov-report/index.html`).
 
@@ -144,6 +161,7 @@ GitHub Actions runs lint, type check, tests with coverage and the build on every
 - `src/lib/` — shared code (`*.spec.ts` files are unit tests)
 - `src/lib/tools.ts` — the catalog of project tools (to-dos, message board, chat…)
 - `src/lib/server/project-store.ts` — project queries; `projects.ts` binds them to the app database
+- `src/mcp/` — the MCP server for AI agents (see `AGENTS.md`)
 
 ## Routes
 
