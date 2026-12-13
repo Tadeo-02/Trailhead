@@ -129,8 +129,8 @@ renaming projects and switching tools on or off stay in the app.
   (`src/lib/server/db/test-db.ts`). Form parsing and validation live in
   `src/lib/*.ts` and are shared by the routes and the MCP server.
 - The MCP server is in `src/mcp/`: `server.ts` registers the tools, `overview.ts`
-  builds the project brief, `refs.ts` resolves ids and names, `main.ts` opens the
-  database and serves stdio, and `start.js` runs it through `tsx`. A new app
+  builds the project brief, `refs.ts` resolves ids and names, `config.ts` finds
+  and opens the database, `main.ts` serves stdio, and `start.js` runs it through `tsx`. A new app
   feature that agents should use gets a tool in `server.ts`, a line in the
   overview if it matters at a glance, a test in `server.spec.ts`, and a row in
   the table above.
