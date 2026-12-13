@@ -26,8 +26,10 @@ To run the production build, `adapter-node` needs to know the public URL so form
 
 ```sh
 npm run build
-DATABASE_URL=local.db ORIGIN=http://localhost:3000 node build
+DATABASE_URL=local.db ORIGIN=http://localhost:3000 BODY_SIZE_LIMIT=100M node build
 ```
+
+`BODY_SIZE_LIMIT` lets Docs & Files take uploads up to 100 MB (the server's default is 512 KB). Uploads are stored on disk in `UPLOADS_DIR` (default `./uploads`, git-ignored), one folder per project; back it up together with the database.
 
 ## Scripts
 
@@ -59,3 +61,4 @@ DATABASE_URL=local.db ORIGIN=http://localhost:3000 node build
 | `/projects/[id]`          | Project page with its switched-on tools     |
 | `/projects/[id]/settings` | Rename, switch tools on/off, delete         |
 | `/projects/[id]/[tool]`   | Placeholder until a tool gets its own route |
+| `/projects/[id]/docs`     | Docs & Files: folders, docs, uploads, links |
