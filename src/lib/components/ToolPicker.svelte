@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { TOOLS, type ToolKey } from '#lib/tools.ts';
-	import ToolBadge from './ToolBadge.svelte';
 
 	let { enabled, legend = 'Tools' }: { enabled: readonly ToolKey[]; legend?: string } = $props();
 </script>
@@ -17,7 +16,6 @@
 						value={tool.key}
 						checked={enabled.includes(tool.key)}
 					/>
-					<ToolBadge tool={tool.key} size={30} />
 					<span>
 						<strong>{tool.name}</strong>
 						<small class="muted">{tool.blurb}</small>
@@ -43,7 +41,7 @@
 	}
 	legend {
 		font-weight: 600;
-		font-size: 14px;
+		font-size: var(--step--1);
 		margin-bottom: 8px;
 	}
 	ul {
@@ -56,26 +54,27 @@
 	}
 	label {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: 10px;
 		padding: 10px 12px;
-		border: 1px solid var(--line);
-		border-radius: 8px;
+		border: 1px solid var(--border-soft);
+		border-radius: var(--radius-sm);
 		cursor: pointer;
-		background: var(--card);
+		background: var(--bg);
 	}
 	label:has(input:checked) {
 		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 6%, white);
+		background: color-mix(in srgb, var(--accent) 8%, var(--bg));
 	}
 	input {
 		accent-color: var(--accent);
+		margin-top: 4px;
 	}
 	span {
 		display: grid;
 	}
 	small {
-		font-size: 12px;
+		font-size: var(--step--1);
 		line-height: 1.35;
 	}
 </style>

@@ -1,0 +1,69 @@
+# Trailhead design guide
+
+Trailhead is a quiet, dark workspace for one person's projects. Its one
+memorable element is the **hand-drawn tool tiles** on a project page: a
+coral tool name above a square tile holding a sketch of what the tool does.
+Everything around them stays plain so the sketches carry the personality.
+
+All tokens live in `src/app.css`. Components use the variables, never raw hex
+values or ad-hoc pixel sizes. If a new value is needed, add a token there and
+note it here.
+
+## Color
+
+| Token              | Use                                                |
+| ------------------ | -------------------------------------------------- |
+| `--bg`             | Page background, form field background             |
+| `--surface`        | Cards, panels, tool tiles                          |
+| `--surface-raised` | Hover state on quiet buttons                       |
+| `--border`         | Outlines of things you can click (tiles, inputs)   |
+| `--border-soft`    | Dividers and panels that aren't clickable          |
+| `--sketch`         | Strokes of the hand-drawn illustrations only       |
+| `--text`           | Body text and titles                               |
+| `--muted`          | Secondary text, descriptions, meta                 |
+| `--tool`           | Tool names and section headings (coral)            |
+| `--accent`         | Links, focus rings, checked state, primary buttons |
+| `--accent-ink`     | Text on `--accent`                                 |
+| `--danger`         | Destructive actions, form errors                   |
+| `--success`        | Confirmations ("Saved")                            |
+| `--pin`            | The pinned star                                    |
+
+## Type
+
+One family: **Figtree** (self-hosted via `@fontsource-variable/figtree`).
+Sentence case everywhere; no all-caps labels.
+
+| Token       | Size | Use                                    |
+| ----------- | ---- | -------------------------------------- |
+| `--step--1` | 13px | Meta, labels, buttons, small print     |
+| `--step-0`  | 16px | Body                                   |
+| `--step-1`  | 18px | Tool names, card titles, section heads |
+| `--step-2`  | 24px | Panel titles                           |
+| `--step-3`  | 36px | Page title (`h1`, weight 800)          |
+
+## Shape and space
+
+- Spacing is multiples of `--space` (8px): `calc(var(--space) * n)`.
+- `--radius` (8px) for tiles, cards, panels; `--radius-sm` (6px) for inputs
+  and small controls; buttons are pills (999px).
+- No drop shadows. Hover is shown by the border lightening to `--muted`.
+
+## Shared classes (`src/app.css`)
+
+- `.wrap` page width container
+- `.panel` bordered block on `--surface`
+- `.btn`, `.btn.primary` (one per screen), `.btn.danger`
+- `.field` label + input/textarea + optional `.error`
+- `.muted` secondary text
+
+## Illustrations
+
+`src/lib/components/ToolSketch.svelte` draws each tool in a 200×200 box
+with round-capped strokes in `--sketch`, roughened by an SVG displacement
+filter so they look hand-drawn. "Text" is a zigzag scribble, never real
+words. A new tool gets a new sketch in the same style.
+
+## Motion
+
+Only in answer to the person: border color on hover. Nothing animates on
+its own, and `prefers-reduced-motion` turns transitions off.

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import PinButton from '#lib/components/PinButton.svelte';
-	import ToolBadge from '#lib/components/ToolBadge.svelte';
+	import ToolSketch from '#lib/components/ToolSketch.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -13,88 +13,100 @@
 	<title>{project.name} · Trailhead</title>
 </svelte:head>
 
-<article class="panel">
-	<header>
-		<div class="top">
-			<PinButton id={project.id} pinned={project.pinned} />
-			<a class="btn" href={resolve('/projects/[id]/settings', { id: project.id })}>Edit project</a>
-		</div>
+<header>
+	<div>
 		<h1>{project.name}</h1>
 		{#if project.description}<p class="muted">{project.description}</p>{/if}
-	</header>
+	</div>
+	<div class="actions">
+		<PinButton id={project.id} pinned={project.pinned} />
+		<a class="btn" href={resolve('/projects/[id]/settings', { id: project.id })}>Edit project</a>
+	</div>
+</header>
 
-	{#if tools.length}
-		<ul class="tools">
-			{#each tools as tool (tool.key)}
-				<li>
-					<a href={resolve('/projects/[id]/[tool]', { id: project.id, tool: tool.key })}>
-						<ToolBadge tool={tool.key} size={44} />
-						<h2>{tool.name}</h2>
-						<p class="muted">{tool.blurb}</p>
-					</a>
-				</li>
-			{/each}
-		</ul>
-	{:else}
-		<p class="none muted">
-			Every tool is switched off. <a href={resolve('/projects/[id]/settings', { id: project.id })}>
-				Pick some tools
-			</a> to get started.
-		</p>
-	{/if}
-</article>
+{#if tools.length}
+	<ul class="tools">
+		{#each tools as tool (tool.key)}
+			<li>
+				<a href={resolve('/projects/[id]/[tool]', { id: project.id, tool: tool.key })}>
+					<h2>{tool.name}</h2>
+					<div class="tile"><ToolSketch tool={tool.key} /></div>
+				</a>
+			</li>
+		{/each}
+	</ul>
+{:else}
+	<p class="none muted">
+		Every tool is switched off for this project.
+		<a href={resolve('/projects/[id]/settings', { id: project.id })}>Choose tools</a>
+	</p>
+{/if}
 
 <style>
 	header {
-		text-align: center;
-		padding-bottom: 28px;
-		border-bottom: 1px solid var(--line);
-		margin-bottom: 28px;
-	}
-	.top {
 		display: flex;
+		align-items: flex-start;
 		justify-content: space-between;
-		align-items: center;
-		margin-bottom: 12px;
-	}
-	h1 {
-		font-size: 36px;
+		gap: calc(var(--space) * 3);
+		margin-bottom: calc(var(--space) * 4);
 	}
 	header p {
-		max-width: 60ch;
-		margin: 10px auto 0;
+		margin: 6px 0 0;
+		max-width: 65ch;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: var(--space);
+		flex: none;
 	}
 	.tools {
 		list-style: none;
 		padding: 0;
 		margin: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-		gap: 16px;
+		grid-template-columns: repeat(3, 1fr);
+		gap: calc(var(--space) * 4) calc(var(--space) * 2);
 	}
 	.tools a {
-		display: grid;
-		justify-items: center;
-		text-align: center;
-		gap: 8px;
-		padding: 24px 18px;
-		height: 100%;
-		border: 1px solid var(--line);
-		border-radius: var(--radius);
+		display: block;
 		text-decoration: none;
-		transition: box-shadow 0.15s;
-	}
-	.tools a:hover {
-		box-shadow: 0 6px 20px rgb(0 0 0 / 0.07);
 	}
 	.tools h2 {
-		font-size: 19px;
+		font-size: var(--step-1);
+		font-weight: 700;
+		color: var(--tool);
+		margin-bottom: var(--space);
 	}
-	.tools p {
-		margin: 0;
-		font-size: 14px;
+	.tile {
+		aspect-ratio: 1;
+		padding: 9%;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+		transition: border-color 0.15s;
+	}
+	.tools a:hover .tile {
+		border-color: var(--muted);
+	}
+	.tools a:hover h2 {
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	.none {
-		text-align: center;
+		padding: calc(var(--space) * 6) 0;
+	}
+	@media (max-width: 760px) {
+		.tools {
+			grid-template-columns: repeat(2, 1fr);
+		}
+		header {
+			flex-direction: column;
+		}
+	}
+	@media (max-width: 440px) {
+		.tools {
+			grid-template-columns: 1fr;
+		}
 	}
 </style>

@@ -26,17 +26,17 @@
 		border: 0;
 		background: none;
 		padding: 4px 6px;
-		border-radius: 6px;
+		border-radius: var(--radius-sm);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--step--1);
 		font-weight: 600;
 		color: var(--muted);
 		cursor: pointer;
 	}
 	.pin:hover {
-		background: var(--paper);
+		background: var(--surface-raised);
 	}
 	.pin.on {
-		color: #b7791f;
+		color: var(--pin);
 	}
 </style>
