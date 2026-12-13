@@ -82,6 +82,18 @@ describe('project store', () => {
 		expect(store.getProject(p.id)).toBeUndefined();
 		expect(store.updateProject(p.id, { name: 'x', description: null })).toBe(false);
 	});
+
+	it('saves and clears project dates', () => {
+		const p = store.createProject({
+			name: 'Trip',
+			description: null,
+			startsOn: '2026-12-01',
+			endsOn: '2026-12-20'
+		});
+		expect(store.getProject(p.id)).toMatchObject({ startsOn: '2026-12-01', endsOn: '2026-12-20' });
+		store.updateProject(p.id, { name: 'Trip', description: null, startsOn: null, endsOn: null });
+		expect(store.getProject(p.id)).toMatchObject({ startsOn: null, endsOn: null });
+	});
 });
 
 describe('form parsing', () => {
@@ -96,7 +108,33 @@ describe('form parsing', () => {
 					['description', ' ']
 				])
 			)
-		).toEqual({ ok: true, data: { name: 'Trip', description: null } });
+		).toEqual({
+			ok: true,
+			data: { name: 'Trip', description: null, startsOn: null, endsOn: null }
+		});
+	});
+
+	it('checks the start and end dates', () => {
+		const parse = (startsOn: string, endsOn: string) =>
+			parseProjectForm(
+				form([
+					['name', 'Trip'],
+					['startsOn', startsOn],
+					['endsOn', endsOn]
+				])
+			);
+		expect(parse('2026-12-01', '2027-01-15')).toMatchObject({
+			ok: true,
+			data: { startsOn: '2026-12-01', endsOn: '2027-01-15' }
+		});
+		expect(parse('2026-12-01', '')).toMatchObject({ ok: true, data: { endsOn: null } });
+		const errorsOf = (startsOn: string, endsOn: string) => {
+			const result = parse(startsOn, endsOn);
+			return result.ok ? [] : Object.keys(result.errors);
+		};
+		expect(errorsOf('2026-02-30', '')).toEqual(['startsOn']);
+		expect(errorsOf('', '2026-12-01')).toEqual(['endsOn']);
+		expect(errorsOf('2026-12-10', '2026-12-01')).toEqual(['endsOn']);
 	});
 
 	it('keeps only known tool keys, in catalog order', () => {

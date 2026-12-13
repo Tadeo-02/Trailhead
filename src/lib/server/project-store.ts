@@ -3,6 +3,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './db/schema';
 import { project, projectTool } from './db/schema';
 import { TOOLS, TOOL_KEYS, type Tool, type ToolKey } from '../tools';
+import { isIsoDate } from '../todos';
 
 type DB = BetterSQLite3Database<typeof schema>;
 
@@ -13,14 +14,19 @@ export type ProjectWithTools = Project & { tools: ProjectTool[] };
 export interface ProjectInput {
 	name: string;
 	description: string | null;
+	/** YYYY-MM-DD; leave out to keep (or default to) no date. */
+	startsOn?: string | null;
+	/** Inclusive YYYY-MM-DD; needs startsOn. */
+	endsOn?: string | null;
 }
+
+type ProjectErrors = { name?: string; description?: string; startsOn?: string; endsOn?: string };
 
 export const NAME_MAX = 100;
 export const DESCRIPTION_MAX = 500;
 
 export type ProjectFormResult =
-	| { ok: true; data: ProjectInput }
-	| { ok: false; errors: { name?: string; description?: string }; values: ProjectInput };
+	{ ok: true; data: ProjectInput } | { ok: false; errors: ProjectErrors; values: ProjectInput };
 
 /** A trimmed text field from a form; files and missing fields read as ''. */
 export function formText(form: FormData, key: string): string {
@@ -28,20 +34,27 @@ export function formText(form: FormData, key: string): string {
 	return typeof value === 'string' ? value.trim() : '';
 }
 
-/** Read and validate the name/description fields of a project form. */
+/** Read and validate the name, description and date fields of a project form. */
 export function parseProjectForm(form: FormData): ProjectFormResult {
 	const name = formText(form, 'name');
 	const description = formText(form, 'description') || null;
-	const errors: { name?: string; description?: string } = {};
+	const startsOn = formText(form, 'startsOn') || null;
+	const endsOn = formText(form, 'endsOn') || null;
+	const errors: ProjectErrors = {};
 
 	if (!name) errors.name = 'Give the project a name.';
 	else if (name.length > NAME_MAX) errors.name = `Keep the name under ${NAME_MAX} characters.`;
 	if (description && description.length > DESCRIPTION_MAX)
 		errors.description = `Keep the description under ${DESCRIPTION_MAX} characters.`;
+	if (startsOn && !isIsoDate(startsOn)) errors.startsOn = 'Pick a real date.';
+	if (endsOn && !isIsoDate(endsOn)) errors.endsOn = 'Pick a real date.';
+	else if (endsOn && !startsOn) errors.endsOn = 'Add a start date too.';
+	else if (endsOn && startsOn && !errors.startsOn && endsOn < startsOn)
+		errors.endsOn = "The end can't come before the start.";
 
-	if (errors.name || errors.description)
-		return { ok: false, errors, values: { name, description } };
-	return { ok: true, data: { name, description } };
+	const values = { name, description, startsOn, endsOn };
+	if (Object.keys(errors).length) return { ok: false, errors, values };
+	return { ok: true, data: values };
 }
 
 /** Read the checked tool boxes (`name="tools"`) of a form, ignoring unknown keys. */
