@@ -1,6 +1,6 @@
 /** The tools a project can switch on or off, in the order they show on the project page. */
 export const TOOLS = [
-	{ key: 'todos', name: 'To-dos', blurb: 'Task lists with assignees, due dates and notes.' },
+	{ key: 'todos', name: 'To-dos', blurb: 'Task lists with due dates and notes.' },
 	{
 		key: 'messages',
 		name: 'Message Board',

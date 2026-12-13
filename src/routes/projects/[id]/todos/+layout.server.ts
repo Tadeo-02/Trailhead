@@ -1,16 +1,10 @@
 import { error } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
-import { db } from '#lib/server/db/index.ts';
-import { project } from '#lib/server/db/schema.ts';
+import { isToolEnabled } from '#lib/server/projects.ts';
 import { localIsoDate } from '#lib/todos.ts';
 import type { LayoutServerLoad } from './$types';
 
+// The parent /projects/[id] layout loads the project and 404s if it's missing.
 export const load: LayoutServerLoad = ({ params }) => {
-	const found = db
-		.select({ id: project.id, name: project.name })
-		.from(project)
-		.where(eq(project.id, params.id))
-		.get();
-	if (!found) error(404, 'Project not found');
-	return { project: found, today: localIsoDate() };
+	if (!isToolEnabled(params.id, 'todos')) error(404, 'To-dos is switched off for this project');
+	return { today: localIsoDate() };
 };

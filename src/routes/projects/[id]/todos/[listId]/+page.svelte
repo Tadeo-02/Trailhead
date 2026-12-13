@@ -11,134 +11,114 @@
 	const errors = $derived(
 		form?.updateList && 'errors' in form.updateList ? form.updateList.errors : undefined
 	);
-	const base = $derived(resolve('/projects/[id]/todos', { id: data.project.id }));
 </script>
 
 <svelte:head>
-	<title>{data.list.name} · {data.project.name}</title>
+	<title>{data.list.name} · {data.project.name} · Trailhead</title>
 </svelte:head>
 
-<main class="list-page">
-	<nav class="crumbs">
-		{data.project.name} ›
-		<a href={base}>To-dos</a>
-	</nav>
+<p class="back">
+	<a href={resolve('/projects/[id]', { id: data.project.id })}>{data.project.name}</a>
+	<span class="muted">›</span>
+	<a href={resolve('/projects/[id]/todos', { id: data.project.id })}>To-dos</a>
+</p>
 
-	{#if editing || errors}
-		<form
-			class="edit"
-			method="POST"
-			action="?/updateList"
-			use:enhance={() =>
-				async ({ result, update }) => {
-					await update({ reset: false });
-					if (result.type === 'success') editing = false;
-				}}
-		>
-			<label>
-				Name
-				<input name="name" value={data.list.name} required />
-			</label>
+{#if editing || errors}
+	<form
+		class="panel edit"
+		method="POST"
+		action="?/updateList"
+		use:enhance={() =>
+			async ({ result, update }) => {
+				await update({ reset: false });
+				if (result.type === 'success') editing = false;
+			}}
+	>
+		<div class="field">
+			<label for="list-name">Name</label>
+			<input id="list-name" name="name" value={data.list.name} required />
 			{#if errors?.name}<p class="error">{errors.name}</p>{/if}
-			<label>
-				Description
-				<textarea name="description" rows="2" value={data.list.description ?? ''}></textarea>
-			</label>
-			<div class="actions">
-				<button type="submit">Save changes</button>
-				<button type="button" class="link" onclick={() => (editing = false)}>Cancel</button>
-			</div>
-		</form>
-	{:else}
-		<header>
-			<h1>{data.list.name}</h1>
-			<button class="link" onclick={() => (editing = true)}>Edit</button>
-		</header>
-		{#if data.list.description}<p class="description">{data.list.description}</p>{/if}
-	{/if}
+		</div>
+		<div class="field">
+			<label for="list-description">Description</label>
+			<textarea
+				id="list-description"
+				name="description"
+				rows="2"
+				value={data.list.description ?? ''}></textarea>
+		</div>
+		<div class="actions">
+			<button class="btn primary" type="submit">Save changes</button>
+			<button class="btn" type="button" onclick={() => (editing = false)}>Cancel</button>
+		</div>
+	</form>
+{:else}
+	<header>
+		<h1>{data.list.name}</h1>
+		<button class="btn" onclick={() => (editing = true)}>Edit</button>
+	</header>
+	{#if data.list.description}<p class="description muted">{data.list.description}</p>{/if}
+{/if}
 
+<ul>
+	{#each data.list.open as item (item.id)}
+		<TodoItem {item} projectId={data.project.id} today={data.today} />
+	{/each}
+</ul>
+<AddTodoForm listId={data.list.id} submitted={form?.addTodo} />
+
+{#if data.list.completed.length > 0}
+	<h2>Completed</h2>
 	<ul>
-		{#each data.list.open as item (item.id)}
+		{#each data.list.completed as item (item.id)}
 			<TodoItem {item} projectId={data.project.id} today={data.today} />
 		{/each}
 	</ul>
-	<AddTodoForm listId={data.list.id} submitted={form?.addTodo} />
+{/if}
 
-	{#if data.list.completed.length > 0}
-		<h2>Completed</h2>
-		<ul>
-			{#each data.list.completed as item (item.id)}
-				<TodoItem {item} projectId={data.project.id} today={data.today} />
-			{/each}
-		</ul>
-	{/if}
-
-	<form
-		class="danger"
-		method="POST"
-		action="?/deleteList"
-		use:enhance={({ cancel }) => {
-			if (!confirm(`Delete "${data.list.name}" and all its to-dos?`)) cancel();
-		}}
-	>
-		<button class="link">Delete this list</button>
-	</form>
-</main>
+<form
+	class="danger-zone"
+	method="POST"
+	action="?/deleteList"
+	use:enhance={({ cancel }) => {
+		if (!confirm(`Delete "${data.list.name}" and all its to-dos?`)) cancel();
+	}}
+>
+	<button class="btn danger">Delete this list</button>
+</form>
 
 <style>
-	.list-page {
-		max-width: 46rem;
-		margin: 0 auto;
-		padding: 1.5rem 1rem 4rem;
-		font-family: system-ui, sans-serif;
-	}
-	.crumbs a {
-		color: #555;
+	.back {
+		margin: 0 0 calc(var(--space) * 2);
 	}
 	header {
 		display: flex;
-		gap: 1rem;
-		align-items: baseline;
+		gap: calc(var(--space) * 2);
+		align-items: center;
+		margin-bottom: var(--space);
 	}
 	.edit {
-		display: grid;
-		gap: 0.5rem;
-		margin: 1rem 0;
-	}
-	label {
-		display: grid;
-		gap: 0.2rem;
-	}
-	input,
-	textarea {
-		font: inherit;
-		padding: 0.35rem 0.5rem;
-		border: 1px solid #c8ccd3;
-		border-radius: 6px;
+		margin-bottom: calc(var(--space) * 3);
 	}
 	.actions {
 		display: flex;
-		gap: 0.75rem;
+		gap: var(--space);
 	}
 	.description {
-		color: #555;
+		margin: 0 0 calc(var(--space) * 2);
 	}
 	ul {
 		padding: 0;
+		margin: calc(var(--space) * 2) 0 0;
 	}
 	h2 {
-		font-size: 1rem;
-		color: #666;
-		margin-top: 2rem;
+		font-size: var(--step-1);
+		color: var(--tool);
+		margin-top: calc(var(--space) * 5);
 	}
-	.danger {
-		margin-top: 3rem;
-	}
-	.danger button {
-		color: #a32116;
-	}
-	.error {
-		margin: 0;
-		color: #a32116;
+	.danger-zone {
+		margin-top: calc(var(--space) * 6);
+		padding-top: calc(var(--space) * 3);
+		border-top: 1px solid var(--border-soft);
 	}
 </style>
