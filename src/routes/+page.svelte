@@ -52,7 +52,9 @@
 		{/if}
 	</section>
 
-	<UpcomingTodos items={data.upcomingTodos} today={data.today} />
+	<div class="upcoming">
+		<UpcomingTodos items={data.upcomingTodos} today={data.today} />
+	</div>
 
 	{#if data.others.length}
 		<section>
@@ -82,6 +84,15 @@
 		margin-top: calc(var(--space) * 5);
 	}
 	section h2 {
+		font-size: var(--step-1);
+		color: var(--tool);
+		margin-bottom: calc(var(--space) * 1.5);
+	}
+	/* Spacing and heading to match the other Home sections */
+	.upcoming {
+		margin-top: calc(var(--space) * 5);
+	}
+	.upcoming :global(h2) {
 		font-size: var(--step-1);
 		color: var(--tool);
 		margin-bottom: calc(var(--space) * 1.5);
