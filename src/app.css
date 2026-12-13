@@ -47,6 +47,8 @@
 
 body {
 	margin: 0;
+	/* Wide content (the Card Table) breaks out to 100vw; don't let it scroll the page sideways. */
+	overflow-x: clip;
 	background: var(--bg);
 	color: var(--text);
 	font: 400 var(--step-0) / 1.55 var(--font);
