@@ -81,6 +81,18 @@ filter, in `--muted`. Each to-do list on it is a `--accent` dot with a
 Labels that would overlap climb a line and get a thin `--border` leader.
 The list under the hill doubles as the chart's text view.
 
+## Lineup
+
+`src/routes/lineup/+page.svelte` lays every dated project on a 12-week
+timeline, weeks starting Sunday. Bars are see-through `--accent` pills (so
+week lines and the today line show behind them); a bar that runs past the
+window loses its rounded end and fades out. Schedule milestones are small
+`--tool` diamonds on the bar's line with a direct label that stops at the
+next milestone. The "At once" strip counts projects per day: one is a quiet
+`--border-soft` band, two or more turn `--tool` with the count inside, and
+the "Running at the same time" list below is its text view. Today is a
+2px `--accent` line with an `--accent` pill in the week scale.
+
 ## Motion
 
 Only in answer to the person: border color on hover. Nothing animates on

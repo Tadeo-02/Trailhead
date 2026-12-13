@@ -3,6 +3,8 @@
 	import HillChart from '#lib/components/HillChart.svelte';
 	import PinButton from '#lib/components/PinButton.svelte';
 	import ToolSketch from '#lib/components/ToolSketch.svelte';
+	import { spanLabel } from '#lib/lineup.ts';
+	import { localIsoDate } from '#lib/todos.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -17,6 +19,13 @@
 <header>
 	<div>
 		<h1>{project.name}</h1>
+		{#if project.startsOn}
+			<p class="dates">
+				<a href={resolve(`/lineup?from=${project.startsOn}`)}>
+					{spanLabel({ startsOn: project.startsOn, endsOn: project.endsOn }, localIsoDate())}
+				</a>
+			</p>
+		{/if}
 		{#if project.description}<p class="muted">{project.description}</p>{/if}
 	</div>
 	<div class="actions">
@@ -64,6 +73,13 @@
 	header p {
 		margin: 6px 0 0;
 		max-width: 65ch;
+	}
+	.dates {
+		font-size: var(--step--1);
+		font-weight: 600;
+	}
+	.dates a {
+		color: var(--muted);
 	}
 	.actions {
 		display: flex;
