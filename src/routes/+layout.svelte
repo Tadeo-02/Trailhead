@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import '@fontsource-variable/figtree';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
@@ -27,35 +28,37 @@
 
 <style>
 	header {
-		border-bottom: 1px solid var(--line);
-		background: var(--card);
+		border-bottom: 1px solid var(--border-soft);
 	}
 	.bar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		height: 60px;
+		height: 64px;
 	}
 	.brand {
-		font-family: var(--serif);
-		font-size: 22px;
-		font-weight: 700;
+		font-size: var(--step-1);
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		color: var(--text);
 		text-decoration: none;
-		color: var(--accent);
 	}
 	nav {
 		display: flex;
 		align-items: center;
-		gap: 18px;
-		font-size: 14px;
+		gap: calc(var(--space) * 2.5);
+		font-size: var(--step--1);
 		font-weight: 600;
 	}
 	nav > a:not(.btn) {
-		text-decoration: none;
 		color: var(--muted);
+		text-decoration: none;
+	}
+	nav > a:not(.btn):hover {
+		color: var(--text);
 	}
 	main {
-		padding-top: 36px;
-		padding-bottom: 64px;
+		padding-top: calc(var(--space) * 5);
+		padding-bottom: calc(var(--space) * 8);
 	}
 </style>

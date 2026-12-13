@@ -19,7 +19,7 @@
 <div class="narrow">
 	<p>
 		<a class="muted" href={resolve('/projects/[id]', { id: project.id })}>
-			← Back to {project.name}
+			{project.name}
 		</a>
 	</p>
 
@@ -94,7 +94,7 @@
 	}
 	h1,
 	h2 {
-		font-size: 24px;
+		font-size: var(--step-2);
 		margin-bottom: 16px;
 	}
 	h2 + p {
@@ -102,8 +102,8 @@
 	}
 	.ok {
 		margin-left: 10px;
-		color: var(--accent);
+		color: var(--success);
 		font-weight: 600;
-		font-size: 14px;
+		font-size: var(--step--1);
 	}
 </style>

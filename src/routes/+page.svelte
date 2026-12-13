@@ -34,7 +34,7 @@
 	</div>
 {:else}
 	<section>
-		<h2 class="section-title">Pinned</h2>
+		<h2>Pinned</h2>
 		{#if data.pinned.length}
 			<ul class="grid">
 				{#each data.pinned as p (p.id)}
@@ -56,7 +56,7 @@
 
 	{#if data.others.length}
 		<section>
-			<h2 class="section-title">All projects</h2>
+			<h2>All projects</h2>
 			<ul class="list">
 				{#each data.others as p (p.id)}
 					<li>
@@ -72,25 +72,19 @@
 <style>
 	.hero {
 		text-align: center;
-		margin-bottom: 36px;
+		margin-bottom: calc(var(--space) * 5);
 	}
 	.hero p {
 		margin: 0 0 4px;
-		font-size: 14px;
-	}
-	.hero h1 {
-		font-size: 40px;
+		font-size: var(--step--1);
 	}
 	section + section {
-		margin-top: 40px;
+		margin-top: calc(var(--space) * 5);
 	}
-	.section-title {
-		font-size: 14px;
-		font-family: var(--sans);
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: var(--muted);
-		margin-bottom: 14px;
+	section h2 {
+		font-size: var(--step-1);
+		color: var(--tool);
+		margin-bottom: calc(var(--space) * 1.5);
 	}
 	.hint {
 		margin: 0;
@@ -102,36 +96,30 @@
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-		gap: 16px;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: calc(var(--space) * 2);
 	}
 	.card {
+		position: relative;
 		display: flex;
 		flex-direction: column;
-		background: var(--card);
-		border: 1px solid var(--line);
-		border-top: 4px solid var(--accent);
+		background: var(--surface);
+		border: 1px solid var(--border);
 		border-radius: var(--radius);
 		min-height: 150px;
-		transition:
-			box-shadow 0.15s,
-			transform 0.15s;
 	}
 	.card:hover {
-		box-shadow: 0 6px 20px rgb(0 0 0 / 0.07);
-		transform: translateY(-1px);
+		border-color: var(--muted);
 	}
 	.cover {
 		flex: 1;
-		padding: 18px 18px 6px;
+		padding: calc(var(--space) * 2.25) calc(var(--space) * 2.25) var(--space);
+		color: var(--text);
 		text-decoration: none;
 	}
-	.cover h3 {
-		font-size: 20px;
-	}
 	.cover p {
-		margin: 8px 0 0;
-		font-size: 14px;
+		margin: var(--space) 0 0;
+		font-size: var(--step--1);
 		display: -webkit-box;
 		-webkit-line-clamp: 3;
 		line-clamp: 3;
@@ -139,11 +127,10 @@
 		overflow: hidden;
 	}
 	.foot {
-		padding: 0 12px 10px;
+		padding: 0 calc(var(--space) * 1.5) calc(var(--space) * 1.25);
 	}
 	.list {
-		background: var(--card);
-		border: 1px solid var(--line);
+		border: 1px solid var(--border-soft);
 		border-radius: var(--radius);
 	}
 	.list li {
@@ -153,9 +140,10 @@
 		padding: 10px 16px;
 	}
 	.list li + li {
-		border-top: 1px solid var(--line);
+		border-top: 1px solid var(--border-soft);
 	}
 	.list a {
+		color: var(--text);
 		font-weight: 600;
 		text-decoration: none;
 	}
