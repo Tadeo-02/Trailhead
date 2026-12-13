@@ -9,12 +9,18 @@ A personal, Basecamp-style project manager: projects with to-dos, a message boar
 - ESLint + Prettier, Vitest, `svelte-check`
 - GitHub Actions CI (lint, type check, tests, build)
 
-## Getting started (Fedora 43)
+## Getting started
+
+Trailhead needs Node 22 (see `.nvmrc`) and npm. `better-sqlite3` ships prebuilt binaries for common platforms; the build tools below are only needed if it has to compile from source.
+
+### Arch Linux (Omarchy, CachyOS)
 
 ```sh
-sudo dnf install nodejs22 nodejs22-npm   # or use nvm / fnm with .nvmrc
+# Node 22 LTS from the official repos (plain `nodejs` tracks the newest release)
+sudo pacman -S --needed nodejs-lts-jod npm
+# or, on Omarchy, with mise: mise use -g node@22
 # Only needed if better-sqlite3 has to compile from source:
-sudo dnf install gcc-c++ make python3
+sudo pacman -S --needed base-devel python
 
 npm install
 cp .env.example .env        # DATABASE_URL=local.db
@@ -22,11 +28,46 @@ npm run db:push             # create the SQLite schema
 npm run dev -- --open
 ```
 
+### Windows (PowerShell)
+
+```powershell
+# Node 22 via nvm-windows (open a new terminal after installing it)
+winget install CoreyButler.NVMforWindows
+nvm install 22
+nvm use 22
+# Only needed if better-sqlite3 has to compile from source:
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+
+npm install
+Copy-Item .env.example .env   # DATABASE_URL=local.db
+npm run db:push               # create the SQLite schema
+npm run dev -- --open
+```
+
+### After pulling
+
+When a pull brings schema changes (new tables or columns), sync the database before starting the app:
+
+```sh
+npm install
+npm run db:push
+```
+
+### Production build
+
 To run the production build, `adapter-node` needs to know the public URL so form posts pass its CSRF check:
 
 ```sh
 npm run build
 DATABASE_URL=local.db ORIGIN=http://localhost:3000 BODY_SIZE_LIMIT=100M node build
+```
+
+On Windows (PowerShell):
+
+```powershell
+npm run build
+$env:DATABASE_URL = "local.db"; $env:ORIGIN = "http://localhost:3000"; $env:BODY_SIZE_LIMIT = "100M"
+node build
 ```
 
 `BODY_SIZE_LIMIT` lets Docs & Files take uploads up to 100 MB (the server's default is 512 KB). Uploads are stored on disk in `UPLOADS_DIR` (default `./uploads`, git-ignored), one folder per project; back it up together with the database.
