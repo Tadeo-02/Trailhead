@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import HillChart from '#lib/components/HillChart.svelte';
 	import PinButton from '#lib/components/PinButton.svelte';
 	import ToolSketch from '#lib/components/ToolSketch.svelte';
 	import type { PageProps } from './$types';
@@ -23,6 +24,16 @@
 		<a class="btn" href={resolve('/projects/[id]/settings', { id: project.id })}>Edit project</a>
 	</div>
 </header>
+
+{#if data.hill && (data.hill.lists.length || data.hill.available.length)}
+	<section class="panel hill" aria-labelledby="hill-title">
+		<div class="hill-head">
+			<h2 id="hill-title">Hill chart</h2>
+			<a href={resolve('/projects/[id]/hill', { id: project.id })}>History</a>
+		</div>
+		<HillChart hill={data.hill} projectId={project.id} />
+	</section>
+{/if}
 
 {#if tools.length}
 	<ul class="tools">
@@ -92,6 +103,24 @@
 	.tools a:hover h2 {
 		text-decoration: underline;
 		text-underline-offset: 3px;
+	}
+	.hill {
+		margin-bottom: calc(var(--space) * 5);
+	}
+	.hill-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		margin-bottom: calc(var(--space) * 2);
+	}
+	.hill-head h2 {
+		font-size: var(--step-1);
+		font-weight: 700;
+		color: var(--tool);
+	}
+	.hill-head a {
+		font-size: var(--step--1);
+		font-weight: 600;
 	}
 	.none {
 		padding: calc(var(--space) * 6) 0;
