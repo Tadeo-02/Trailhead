@@ -46,7 +46,7 @@ npm run dev -- --open
 
 ### After pulling
 
-When a pull brings schema changes (new tables or columns), sync the database before starting the app:
+With the desktop app installed, `npm run update` does all of this (see [Desktop app](#desktop-app)). Otherwise, when a pull brings schema changes (new tables or columns), sync the database before starting the app:
 
 ```sh
 npm install
@@ -72,9 +72,53 @@ node build
 
 `BODY_SIZE_LIMIT` lets Docs & Files take uploads up to 100 MB (the server's default is 512 KB). Uploads are stored on disk in `UPLOADS_DIR` (default `./uploads`, git-ignored), one folder per project; back it up together with the database.
 
+## Desktop app
+
+Once the dev setup above works, install Trailhead as an app so you can start it from your app launcher (Omarchy's menu, KDE's launcher) or the Start Menu, with no terminal:
+
+```sh
+npm run desktop:install
+```
+
+This:
+
+1. Creates a data folder for your database, uploads, logs and backups: `~/.local/share/trailhead` on Linux, `%LOCALAPPDATA%\Trailhead` on Windows.
+2. Copies your current database (`local.db`) and `uploads/` there, and points `DATABASE_URL` and `UPLOADS_DIR` in `.env` at the new place, so `npm run dev`, `npm run db:push` and the MCP server all use the same data. The old files are left untouched; delete them when you're happy.
+3. Syncs the schema, builds the app and adds a **Trailhead** shortcut: `~/.local/share/applications/trailhead.desktop` on Linux, a Start Menu entry on Windows. Then it opens Trailhead.
+
+How it runs:
+
+- **Clicking the shortcut** starts the server in the background if it isn't running yet, then opens Trailhead in its own window (Chromium, Chrome, Brave or Edge in app mode: no tabs or address bar). Set `TRAILHEAD_BROWSER` in `.env` to pick a browser.
+- **Closing the window** leaves the server running, so reopening is instant. Idle, it uses about 130 MB of RAM in total and no CPU.
+- **The tray icon** (Waybar's tray on Omarchy, the notification area on Windows) has _Open Trailhead_ (or just left-click it), _Restart server_, _Update_, _Show logs_ and _Quit Trailhead_. Quit stops everything. On Linux the launcher entry also has _Restart_ and _Quit_ actions.
+- The server listens on `http://localhost:4280`, on your machine only. Set `TRAILHEAD_PORT` in `.env` to change it.
+
+### Updating
+
+```sh
+npm run update
+```
+
+or **Update** in the tray menu. It pulls `main` (the checkout must be on `main`), runs `npm install`, backs up the database to `backups/` in the data folder (the last 5 are kept), applies schema changes, rebuilds, refreshes the shortcut and restarts Trailhead if it was running. If a schema change could lose data, the tray's update stops and changes nothing: run `npm run update` in a terminal to confirm it. Details of a tray update are in the log (_Show logs_).
+
+The shortcut runs the Node that ran the installer. If you switch Node installs (for example after removing an old version with mise), run `npm run update` or `npm run desktop:install` again.
+
+### Other commands
+
+| Command                     | What it does                                                           |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `npm run app`               | Start Trailhead if needed and open its window (what the shortcut does) |
+| `npm run app start`         | Start it in the background without a window                            |
+| `npm run app stop`          | Stop it (same as Quit in the tray)                                     |
+| `npm run app restart`       | Restart it                                                             |
+| `npm run app status`        | Say whether it's running, and where the data folder is                 |
+| `npm run desktop:uninstall` | Stop it and remove the shortcut; the data folder stays                 |
+
+On Arch, the tray needs a panel with a StatusNotifierItem tray, which Waybar has (the `tray` module, on by default in Omarchy). Without one, Trailhead runs the same, just without the icon.
+
 ## AI agents (MCP server)
 
-Trailhead includes a local [MCP](https://modelcontextprotocol.io) server, so coding agents such as Claude Code can list projects, read a project overview, pick up and move cards, check off to-dos, post messages and check-in answers, and keep docs current. It uses the same database as the app. Register it once with your agent, using the absolute path to your checkout:
+Trailhead includes a local [MCP](https://modelcontextprotocol.io) server, so coding agents such as Claude Code can list projects, read a project overview, pick up and move cards, check off to-dos, post messages and check-in answers, and keep docs current. It uses the same database as the app (including the desktop app's data folder). Register it once with your agent, using the absolute path to your checkout:
 
 ```sh
 # Arch Linux
@@ -100,10 +144,18 @@ See [AGENTS.md](AGENTS.md) for other MCP clients, the full list of tools, and ho
 | `npm test`          | Run unit tests once                  |
 | `npm run db:push`   | Sync the schema to the database      |
 | `npm run db:studio` | Browse the database                  |
+| `npm run update`    | Update the desktop app (see above)   |
 | `npm run mcp`       | Start the MCP server on stdio        |
+
+`npm test -- --coverage` writes a coverage report to `coverage/` (open `coverage/lcov-report/index.html`).
+
+## CI
+
+GitHub Actions runs lint, type check, tests with coverage and the build on every push to `main` and every pull request. It then sends the results to [SonarQube Cloud](https://sonarcloud.io/project/overview?id=Tadeo-02_Trailhead) for code quality checks (bugs, code smells, duplication, coverage). The Sonar step is skipped when the `SONAR_TOKEN` secret isn't set. Settings live in `sonar-project.properties`.
 
 ## Layout
 
+- `desktop/` — the desktop launcher: background host, tray icon, shortcut, `npm run update`
 - `src/lib/server/db/` — Drizzle client and schema
 - `src/routes/` — pages and endpoints
 - `src/lib/` — shared code (`*.spec.ts` files are unit tests)

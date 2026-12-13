@@ -37,6 +37,12 @@ export default defineConfig(
 		}
 	},
 	{
+		// The desktop launcher is plain Node JavaScript outside the SvelteKit project.
+		files: ['desktop/**/*.js'],
+		extends: [ts.configs.disableTypeChecked],
+		languageOptions: { globals: globals.node }
+	},
+	{
 		// Override or add rule settings here, such as:
 		// 'svelte/button-has-type': 'error'
 		rules: {}

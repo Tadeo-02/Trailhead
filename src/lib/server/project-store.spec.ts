@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import * as schema from './db/schema';
 import {
 	createProjectStore,
+	parseMoveForm,
+	parseOrderForm,
 	parseProjectForm,
 	parseToolsForm,
 	type ProjectStore
@@ -63,6 +65,56 @@ describe('project store', () => {
 		expect(store.isToolEnabled(p.id, 'todos')).toBe(false);
 		store.setTools(p.id, ['todos', 'docs']);
 		expect(store.isToolEnabled(p.id, 'todos')).toBe(true);
+	});
+
+	it('keeps a custom tool order, leaving switched-off tools in their slots', () => {
+		const p = store.createProject({ name: 'Order', description: null });
+		const keys = () => store.getProject(p.id)!.tools.map((t) => t.key);
+		expect(keys()).toEqual(['todos', 'messages', 'chat', 'docs', 'schedule', 'checkins', 'cards']);
+
+		store.setToolOrder(p.id, [
+			'cards',
+			'todos',
+			'messages',
+			'chat',
+			'docs',
+			'schedule',
+			'checkins'
+		]);
+		expect(keys()[0]).toBe('cards');
+
+		// Switch chat off; reordering the visible tools must not move it.
+		store.setTools(p.id, ['cards', 'todos', 'messages', 'docs', 'schedule', 'checkins']);
+		expect(keys()).toEqual(['cards', 'todos', 'messages', 'chat', 'docs', 'schedule', 'checkins']);
+		store.setToolOrder(p.id, ['schedule', 'cards', 'todos', 'messages', 'docs', 'checkins']);
+		expect(keys()).toEqual(['schedule', 'cards', 'todos', 'chat', 'messages', 'docs', 'checkins']);
+		expect(store.isToolEnabled(p.id, 'chat')).toBe(false);
+
+		// Toggling tools keeps the order.
+		store.setTools(p.id, ['todos']);
+		expect(keys()[0]).toBe('schedule');
+	});
+
+	it('moves one switched-on tool a slot at a time', () => {
+		const p = store.createProject({ name: 'Nudge', description: null }, [
+			'todos',
+			'messages',
+			'docs'
+		]);
+		const shown = () =>
+			store
+				.getProject(p.id)!
+				.tools.filter((t) => t.enabled)
+				.map((t) => t.key);
+
+		store.moveTool(p.id, 'docs', -1);
+		expect(shown()).toEqual(['todos', 'docs', 'messages']);
+		store.moveTool(p.id, 'todos', 1);
+		expect(shown()).toEqual(['docs', 'todos', 'messages']);
+		// Past either end, or for a missing project, nothing changes.
+		store.moveTool(p.id, 'docs', -1);
+		store.moveTool('missing', 'docs', 1);
+		expect(shown()).toEqual(['docs', 'todos', 'messages']);
 	});
 
 	it('lists pinned projects first, by name', () => {
@@ -144,5 +196,27 @@ describe('form parsing', () => {
 			['tools', 'todos']
 		]);
 		expect(parseToolsForm(fd)).toEqual(['todos', 'schedule']);
+	});
+});
+
+describe('reorder forms', () => {
+	it('reads the dragged order', () => {
+		expect(
+			parseOrderForm(
+				form([
+					['order', 'cards'],
+					['order', 'todos']
+				])
+			)
+		).toEqual(['cards', 'todos']);
+		expect(parseOrderForm(form([]))).toEqual([]);
+	});
+
+	it('reads a move button', () => {
+		expect(parseMoveForm(form([['move', 'docs:earlier']]))).toEqual({ key: 'docs', by: -1 });
+		expect(parseMoveForm(form([['move', 'docs:later']]))).toEqual({ key: 'docs', by: 1 });
+		expect(parseMoveForm(form([['move', 'docs:sideways']]))).toBeNull();
+		expect(parseMoveForm(form([['move', ':later']]))).toBeNull();
+		expect(parseMoveForm(form([]))).toBeNull();
 	});
 });

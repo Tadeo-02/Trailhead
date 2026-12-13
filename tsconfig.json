@@ -9,6 +9,8 @@
 		"vite.config.ts",
 		"prettier.config.js",
 		"eslint.config.js",
-		"drizzle.config.ts"
+		"drizzle.config.ts",
+		"desktop/drizzle.config.ts",
+		"desktop/dbus-native.d.ts"
 	]
 }

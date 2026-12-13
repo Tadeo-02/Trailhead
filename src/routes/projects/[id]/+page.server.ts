@@ -1,7 +1,7 @@
 import { db } from '#lib/server/db/index.ts';
 import { hillActions } from '#lib/server/hill-actions.ts';
 import { getHill } from '#lib/server/hill.ts';
-import { pinFromForm } from '#lib/server/projects.ts';
+import { parseMoveForm, parseOrderForm, pinFromForm, projects } from '#lib/server/projects.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, parent }) => {
@@ -12,5 +12,14 @@ export const load: PageServerLoad = async ({ params, parent }) => {
 
 export const actions: Actions = {
 	pin: ({ request }) => pinFromForm(request),
+	// Drag and drop sends the whole new order of the tiles on the page.
+	reorder: async ({ request, params }) => {
+		projects.setToolOrder(params.id, parseOrderForm(await request.formData()));
+	},
+	// The move buttons (and the no-JS fallback) shift one tool by one slot.
+	move: async ({ request, params }) => {
+		const move = parseMoveForm(await request.formData());
+		if (move) projects.moveTool(params.id, move.key, move.by);
+	},
 	...hillActions
 };
