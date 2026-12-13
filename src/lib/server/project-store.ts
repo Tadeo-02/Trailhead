@@ -1,0 +1,133 @@
+import { and, eq } from 'drizzle-orm';
+import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import * as schema from './db/schema';
+import { project, projectTool } from './db/schema';
+import { TOOLS, TOOL_KEYS, type Tool, type ToolKey } from '../tools';
+
+type DB = BetterSQLite3Database<typeof schema>;
+
+export type Project = typeof project.$inferSelect;
+export type ProjectTool = Tool & { enabled: boolean };
+export type ProjectWithTools = Project & { tools: ProjectTool[] };
+
+export interface ProjectInput {
+	name: string;
+	description: string | null;
+}
+
+export const NAME_MAX = 100;
+export const DESCRIPTION_MAX = 500;
+
+export type ProjectFormResult =
+	| { ok: true; data: ProjectInput }
+	| { ok: false; errors: { name?: string; description?: string }; values: ProjectInput };
+
+/** A trimmed text field from a form; files and missing fields read as ''. */
+export function formText(form: FormData, key: string): string {
+	const value = form.get(key);
+	return typeof value === 'string' ? value.trim() : '';
+}
+
+/** Read and validate the name/description fields of a project form. */
+export function parseProjectForm(form: FormData): ProjectFormResult {
+	const name = formText(form, 'name');
+	const description = formText(form, 'description') || null;
+	const errors: { name?: string; description?: string } = {};
+
+	if (!name) errors.name = 'Give the project a name.';
+	else if (name.length > NAME_MAX) errors.name = `Keep the name under ${NAME_MAX} characters.`;
+	if (description && description.length > DESCRIPTION_MAX)
+		errors.description = `Keep the description under ${DESCRIPTION_MAX} characters.`;
+
+	if (errors.name || errors.description)
+		return { ok: false, errors, values: { name, description } };
+	return { ok: true, data: { name, description } };
+}
+
+/** Read the checked tool boxes (`name="tools"`) of a form, ignoring unknown keys. */
+export function parseToolsForm(form: FormData): ToolKey[] {
+	const picked = new Set(form.getAll('tools').map(String));
+	return TOOL_KEYS.filter((key) => picked.has(key));
+}
+
+export function createProjectStore(db: DB) {
+	function toolRows(projectId: string, enabled: readonly ToolKey[]) {
+		return TOOLS.map((t) => ({ projectId, tool: t.key, enabled: enabled.includes(t.key) }));
+	}
+
+	return {
+		/** Pinned projects first (by name), then the rest, newest first. */
+		listProjects(): Project[] {
+			return db
+				.select()
+				.from(project)
+				.all()
+				.sort((a, b) => {
+					if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+					if (a.pinned) return a.name.localeCompare(b.name);
+					return b.createdAt.getTime() - a.createdAt.getTime() || a.name.localeCompare(b.name);
+				});
+		},
+
+		getProject(id: string): ProjectWithTools | undefined {
+			const row = db.select().from(project).where(eq(project.id, id)).get();
+			if (!row) return undefined;
+			const saved = new Map(
+				db
+					.select()
+					.from(projectTool)
+					.where(eq(projectTool.projectId, id))
+					.all()
+					.map((r) => [r.tool, r.enabled])
+			);
+			// A tool with no saved row (e.g. one added to the catalog later) counts as on.
+			const tools = TOOLS.map((t) => ({ ...t, enabled: saved.get(t.key) ?? true }));
+			return { ...row, tools };
+		},
+
+		createProject(input: ProjectInput, tools: readonly ToolKey[] = TOOL_KEYS): Project {
+			return db.transaction((tx) => {
+				const created = tx.insert(project).values(input).returning().get();
+				tx.insert(projectTool).values(toolRows(created.id, tools)).run();
+				return created;
+			});
+		},
+
+		updateProject(id: string, input: ProjectInput): boolean {
+			return db.update(project).set(input).where(eq(project.id, id)).run().changes > 0;
+		},
+
+		setPinned(id: string, pinned: boolean): boolean {
+			return db.update(project).set({ pinned }).where(eq(project.id, id)).run().changes > 0;
+		},
+
+		setTools(id: string, tools: readonly ToolKey[]): void {
+			db.transaction((tx) => {
+				for (const row of toolRows(id, tools)) {
+					tx.insert(projectTool)
+						.values(row)
+						.onConflictDoUpdate({
+							target: [projectTool.projectId, projectTool.tool],
+							set: { enabled: row.enabled }
+						})
+						.run();
+				}
+			});
+		},
+
+		isToolEnabled(id: string, tool: ToolKey): boolean {
+			const row = db
+				.select({ enabled: projectTool.enabled })
+				.from(projectTool)
+				.where(and(eq(projectTool.projectId, id), eq(projectTool.tool, tool)))
+				.get();
+			return row?.enabled ?? true;
+		},
+
+		deleteProject(id: string): boolean {
+			return db.delete(project).where(eq(project.id, id)).run().changes > 0;
+		}
+	};
+}
+
+export type ProjectStore = ReturnType<typeof createProjectStore>;

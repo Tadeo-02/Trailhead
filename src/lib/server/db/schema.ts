@@ -1,6 +1,6 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-// Starting point: every tool (to-dos, message board, chat, docs…) hangs off a project.
+// Every tool (to-dos, message board, chat, docs…) hangs off a project.
 export const project = sqliteTable('project', {
 	id: text('id')
 		.primaryKey()
@@ -12,6 +12,19 @@ export const project = sqliteTable('project', {
 		.notNull()
 		.$defaultFn(() => new Date())
 });
+
+// Which tools are switched on for a project. Keys come from src/lib/tools.ts.
+export const projectTool = sqliteTable(
+	'project_tool',
+	{
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		tool: text('tool').notNull(),
+		enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true)
+	},
+	(t) => [primaryKey({ columns: [t.projectId, t.tool] })]
+);
 
 // To-dos: a project has many lists, a list has many to-dos.
 export const todoList = sqliteTable(
