@@ -105,3 +105,9 @@ the "Running at the same time" list below is its text view. Today is a
 
 Only in answer to the person: border color on hover. Nothing animates on
 its own, and `prefers-reduced-motion` turns transitions off.
+
+## Timelines
+
+Check-in answers show as a timeline: a 2px `--border-soft` line on the left
+with an `--accent` dot (ringed in `--bg`) per day, the day in small bold text
+and the answer as Markdown beneath it.
