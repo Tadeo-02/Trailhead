@@ -117,6 +117,69 @@ export const card = sqliteTable(
 export type CardColumn = typeof cardColumn.$inferSelect;
 export type Card = typeof card.$inferSelect;
 
+// Message Board: a project has categories and messages, a message has comments.
+export const messageCategory = sqliteTable(
+	'message_category',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		position: integer('position').notNull().default(0)
+	},
+	(t) => [index('message_category_project_idx').on(t.projectId)]
+);
+
+export const message = sqliteTable(
+	'message',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		// Deleting a category keeps its messages, uncategorized.
+		categoryId: text('category_id').references(() => messageCategory.id, {
+			onDelete: 'set null'
+		}),
+		title: text('title').notNull(),
+		// Markdown source.
+		body: text('body').notNull().default(''),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date()),
+		updatedAt: integer('updated_at', { mode: 'timestamp' })
+	},
+	(t) => [index('message_project_idx').on(t.projectId, t.createdAt)]
+);
+
+export const messageComment = sqliteTable(
+	'message_comment',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		messageId: text('message_id')
+			.notNull()
+			.references(() => message.id, { onDelete: 'cascade' }),
+		// Markdown source.
+		body: text('body').notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date()),
+		updatedAt: integer('updated_at', { mode: 'timestamp' })
+	},
+	(t) => [index('message_comment_message_idx').on(t.messageId)]
+);
+
+export type MessageCategory = typeof messageCategory.$inferSelect;
+export type Message = typeof message.$inferSelect;
+export type MessageComment = typeof messageComment.$inferSelect;
+
 // Hill charts: where a to-do list sits on the hill, and every move it made.
 // Position runs 0–100: the left half is "figuring it out", the right half "making it happen".
 export const hillPosition = sqliteTable('hill_position', {
