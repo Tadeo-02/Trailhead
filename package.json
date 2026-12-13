@@ -11,6 +11,10 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
+		"app": "node desktop/trailhead.js",
+		"update": "node desktop/trailhead.js update",
+		"desktop:install": "node desktop/trailhead.js install",
+		"desktop:uninstall": "node desktop/trailhead.js uninstall",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
@@ -47,6 +51,7 @@
 		"vitest": "^5.1.0"
 	},
 	"dependencies": {
+		"@homebridge/dbus-native": "^0.7.9",
 		"better-sqlite3": "^13.2.0",
 		"marked": "^18.4.1"
 	}
