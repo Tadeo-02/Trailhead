@@ -130,6 +130,31 @@ export function coversDay(
 	return entry.startsOn <= day && day <= lastDay(entry);
 }
 
+/** A project's own start or end date, shown on its calendar next to its entries. */
+export interface ProjectMark {
+	kind: 'start' | 'end' | 'single';
+	on: string;
+	label: string;
+}
+
+/**
+ * The project's start and end dates (set in its settings) as calendar marks. A project
+ * with no end is ongoing and gets only a start mark; one that starts and ends on the
+ * same day gets a single mark.
+ */
+export function projectMarks(project: {
+	startsOn: string | null;
+	endsOn: string | null;
+}): ProjectMark[] {
+	const { startsOn, endsOn } = project;
+	if (!startsOn) return [];
+	if (endsOn === startsOn)
+		return [{ kind: 'single', on: startsOn, label: 'Project starts and ends' }];
+	const marks: ProjectMark[] = [{ kind: 'start', on: startsOn, label: 'Project starts' }];
+	if (endsOn) marks.push({ kind: 'end', on: endsOn, label: 'Project ends' });
+	return marks;
+}
+
 function optionalText(form: FormData, key: string): string | null {
 	const value = form.get(key);
 	if (typeof value !== 'string') return null;
