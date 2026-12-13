@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import * as schema from './db/schema';
 import {
 	createProjectStore,
+	parseMoveForm,
+	parseOrderForm,
 	parseProjectForm,
 	parseToolsForm,
 	type ProjectStore
@@ -93,6 +95,28 @@ describe('project store', () => {
 		expect(keys()[0]).toBe('schedule');
 	});
 
+	it('moves one switched-on tool a slot at a time', () => {
+		const p = store.createProject({ name: 'Nudge', description: null }, [
+			'todos',
+			'messages',
+			'docs'
+		]);
+		const shown = () =>
+			store
+				.getProject(p.id)!
+				.tools.filter((t) => t.enabled)
+				.map((t) => t.key);
+
+		store.moveTool(p.id, 'docs', -1);
+		expect(shown()).toEqual(['todos', 'docs', 'messages']);
+		store.moveTool(p.id, 'todos', 1);
+		expect(shown()).toEqual(['docs', 'todos', 'messages']);
+		// Past either end, or for a missing project, nothing changes.
+		store.moveTool(p.id, 'docs', -1);
+		store.moveTool('missing', 'docs', 1);
+		expect(shown()).toEqual(['docs', 'todos', 'messages']);
+	});
+
 	it('lists pinned projects first, by name', () => {
 		const a = store.createProject({ name: 'Zeta', description: null });
 		store.createProject({ name: 'Middle', description: null });
@@ -172,5 +196,27 @@ describe('form parsing', () => {
 			['tools', 'todos']
 		]);
 		expect(parseToolsForm(fd)).toEqual(['todos', 'schedule']);
+	});
+});
+
+describe('reorder forms', () => {
+	it('reads the dragged order', () => {
+		expect(
+			parseOrderForm(
+				form([
+					['order', 'cards'],
+					['order', 'todos']
+				])
+			)
+		).toEqual(['cards', 'todos']);
+		expect(parseOrderForm(form([]))).toEqual([]);
+	});
+
+	it('reads a move button', () => {
+		expect(parseMoveForm(form([['move', 'docs:earlier']]))).toEqual({ key: 'docs', by: -1 });
+		expect(parseMoveForm(form([['move', 'docs:later']]))).toEqual({ key: 'docs', by: 1 });
+		expect(parseMoveForm(form([['move', 'docs:sideways']]))).toBeNull();
+		expect(parseMoveForm(form([['move', ':later']]))).toBeNull();
+		expect(parseMoveForm(form([]))).toBeNull();
 	});
 });

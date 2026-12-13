@@ -7,6 +7,7 @@ import {
 	TOOL_KEYS,
 	getTool,
 	mergeToolOrder,
+	moveTool,
 	orderTools,
 	type Tool,
 	type ToolKey
@@ -71,6 +72,18 @@ export function parseToolsForm(form: FormData): ToolKey[] {
 	return TOOL_KEYS.filter((key) => picked.has(key));
 }
 
+/** The new tile order sent by drag and drop (`name="order"`, one entry per tile). */
+export function parseOrderForm(form: FormData): string[] {
+	return form.getAll('order').map(String);
+}
+
+/** A move button's `move=<tool>:earlier|later` value, or null when it's malformed. */
+export function parseMoveForm(form: FormData): { key: string; by: -1 | 1 } | null {
+	const [key, dir] = formText(form, 'move').split(':');
+	if (!key || (dir !== 'earlier' && dir !== 'later')) return null;
+	return { key, by: dir === 'earlier' ? -1 : 1 };
+}
+
 export function createProjectStore(db: DB) {
 	function toolRows(projectId: string, enabled: readonly ToolKey[]) {
 		return TOOLS.map((t) => ({ projectId, tool: t.key, enabled: enabled.includes(t.key) }));
@@ -90,7 +103,7 @@ export function createProjectStore(db: DB) {
 		return { ...row, tools };
 	}
 
-	return {
+	const store = {
 		/** Pinned projects first (by name), then the rest, newest first. */
 		listProjects(): Project[] {
 			return db
@@ -161,6 +174,14 @@ export function createProjectStore(db: DB) {
 			});
 		},
 
+		/** Shift one switched-on tool a slot earlier (-1) or later (1) on the project page. */
+		moveTool(id: string, key: string, by: -1 | 1): void {
+			const current = getProject(id);
+			if (!current) return;
+			const shown = current.tools.filter((t) => t.enabled).map((t) => t.key as string);
+			store.setToolOrder(id, moveTool(shown, key, by));
+		},
+
 		isToolEnabled(id: string, tool: ToolKey): boolean {
 			const row = db
 				.select({ enabled: projectTool.enabled })
@@ -174,6 +195,7 @@ export function createProjectStore(db: DB) {
 			return db.delete(project).where(eq(project.id, id)).run().changes > 0;
 		}
 	};
+	return store;
 }
 
 export type ProjectStore = ReturnType<typeof createProjectStore>;
