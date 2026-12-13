@@ -1,0 +1,110 @@
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import * as drizzleKit from 'drizzle-kit/api';
+import { beforeEach, describe, expect, it } from 'vitest';
+import * as schema from './db/schema';
+import {
+	createProjectStore,
+	parseProjectForm,
+	parseToolsForm,
+	type ProjectStore
+} from './project-store';
+
+// drizzle-kit's bundled types pull in drivers we don't install, so describe the two calls we use.
+const kit = drizzleKit as unknown as {
+	generateSQLiteDrizzleJson(schema: Record<string, unknown>): Promise<unknown>;
+	generateSQLiteMigration(prev: unknown, next: unknown): Promise<string[]>;
+};
+
+/** An in-memory database with the current schema applied. */
+async function freshStore(): Promise<ProjectStore> {
+	const client = new Database(':memory:');
+	client.pragma('foreign_keys = ON');
+	const empty = await kit.generateSQLiteDrizzleJson({});
+	const current = await kit.generateSQLiteDrizzleJson(schema);
+	for (const sql of await kit.generateSQLiteMigration(empty, current)) client.exec(sql);
+	return createProjectStore(drizzle(client, { schema }));
+}
+
+function form(entries: [string, string][]): FormData {
+	const fd = new FormData();
+	for (const [k, v] of entries) fd.append(k, v);
+	return fd;
+}
+
+describe('project store', () => {
+	let store: ProjectStore;
+	beforeEach(async () => {
+		store = await freshStore();
+	});
+
+	it('creates a project with every tool on by default', () => {
+		const p = store.createProject({ name: 'Website', description: null });
+		const loaded = store.getProject(p.id)!;
+		expect(loaded.name).toBe('Website');
+		expect(loaded.pinned).toBe(false);
+		expect(loaded.tools.every((t) => t.enabled)).toBe(true);
+	});
+
+	it('creates a project with only the chosen tools', () => {
+		const p = store.createProject({ name: 'Garden', description: null }, ['todos', 'schedule']);
+		const enabled = store
+			.getProject(p.id)!
+			.tools.filter((t) => t.enabled)
+			.map((t) => t.key);
+		expect(enabled).toEqual(['todos', 'schedule']);
+		expect(store.isToolEnabled(p.id, 'chat')).toBe(false);
+	});
+
+	it('switches tools on and off', () => {
+		const p = store.createProject({ name: 'Move', description: null });
+		store.setTools(p.id, ['docs']);
+		expect(store.isToolEnabled(p.id, 'docs')).toBe(true);
+		expect(store.isToolEnabled(p.id, 'todos')).toBe(false);
+		store.setTools(p.id, ['todos', 'docs']);
+		expect(store.isToolEnabled(p.id, 'todos')).toBe(true);
+	});
+
+	it('lists pinned projects first, by name', () => {
+		const a = store.createProject({ name: 'Zeta', description: null });
+		store.createProject({ name: 'Middle', description: null });
+		const c = store.createProject({ name: 'Alpha', description: null });
+		store.setPinned(a.id, true);
+		store.setPinned(c.id, true);
+		expect(store.listProjects().map((p) => p.name)).toEqual(['Alpha', 'Zeta', 'Middle']);
+	});
+
+	it('updates and deletes a project', () => {
+		const p = store.createProject({ name: 'Old', description: null });
+		expect(store.updateProject(p.id, { name: 'New', description: 'Fresh' })).toBe(true);
+		expect(store.getProject(p.id)!.description).toBe('Fresh');
+		expect(store.deleteProject(p.id)).toBe(true);
+		expect(store.getProject(p.id)).toBeUndefined();
+		expect(store.updateProject(p.id, { name: 'x', description: null })).toBe(false);
+	});
+});
+
+describe('form parsing', () => {
+	it('requires a name and trims fields', () => {
+		const blank = parseProjectForm(form([['name', '  ']]));
+		expect(blank.ok).toBe(false);
+		expect(!blank.ok && blank.errors.name).toBeTruthy();
+		expect(
+			parseProjectForm(
+				form([
+					['name', ' Trip '],
+					['description', ' ']
+				])
+			)
+		).toEqual({ ok: true, data: { name: 'Trip', description: null } });
+	});
+
+	it('keeps only known tool keys, in catalog order', () => {
+		const fd = form([
+			['tools', 'schedule'],
+			['tools', 'bogus'],
+			['tools', 'todos']
+		]);
+		expect(parseToolsForm(fd)).toEqual(['todos', 'schedule']);
+	});
+});

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import '@fontsource-variable/figtree';
+	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
@@ -9,4 +12,53 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-{@render children()}
+<header>
+	<div class="wrap bar">
+		<a class="brand" href={resolve('/')}>Trailhead</a>
+		<nav>
+			<a href={resolve('/')}>Home</a>
+			<a class="btn primary" href={resolve('/projects/new')}>New project</a>
+		</nav>
+	</div>
+</header>
+
+<main class="wrap">
+	{@render children()}
+</main>
+
+<style>
+	header {
+		border-bottom: 1px solid var(--border-soft);
+	}
+	.bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 64px;
+	}
+	.brand {
+		font-size: var(--step-1);
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		color: var(--text);
+		text-decoration: none;
+	}
+	nav {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--space) * 2.5);
+		font-size: var(--step--1);
+		font-weight: 600;
+	}
+	nav > a:not(.btn) {
+		color: var(--muted);
+		text-decoration: none;
+	}
+	nav > a:not(.btn):hover {
+		color: var(--text);
+	}
+	main {
+		padding-top: calc(var(--space) * 5);
+		padding-bottom: calc(var(--space) * 8);
+	}
+</style>
