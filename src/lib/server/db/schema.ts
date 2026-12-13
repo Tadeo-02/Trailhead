@@ -70,3 +70,36 @@ export const todo = sqliteTable(
 
 export type TodoList = typeof todoList.$inferSelect;
 export type Todo = typeof todo.$inferSelect;
+
+// Hill charts: where a to-do list sits on the hill, and every move it made.
+// Position runs 0–100: the left half is "figuring it out", the right half "making it happen".
+export const hillPosition = sqliteTable('hill_position', {
+	listId: text('list_id')
+		.primaryKey()
+		.references(() => todoList.id, { onDelete: 'cascade' }),
+	position: integer('position').notNull().default(0),
+	updatedAt: integer('updated_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+export const hillMove = sqliteTable(
+	'hill_move',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		listId: text('list_id')
+			.notNull()
+			.references(() => todoList.id, { onDelete: 'cascade' }),
+		// null `from` means the list was put on the hill; null `to` means it was taken off.
+		from: integer('from_position'),
+		to: integer('to_position'),
+		movedAt: integer('moved_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('hill_move_list_idx').on(t.listId, t.movedAt)]
+);
+
+export type HillMove = typeof hillMove.$inferSelect;

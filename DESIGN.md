@@ -63,6 +63,14 @@ with round-capped strokes in `--sketch`, roughened by an SVG displacement
 filter so they look hand-drawn. "Text" is a zigzag scribble, never real
 words. A new tool gets a new sketch in the same style.
 
+## Hill chart
+
+`src/lib/components/HillChart.svelte` draws the hill with the same rough
+filter, in `--muted`. Each to-do list on it is a `--accent` dot with a
+`--surface` ring, named by a direct label in `--text` (no per-list colors).
+Labels that would overlap climb a line and get a thin `--border` leader.
+The list under the hill doubles as the chart's text view.
+
 ## Motion
 
 Only in answer to the person: border color on hover. Nothing animates on
