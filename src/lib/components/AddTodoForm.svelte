@@ -20,85 +20,67 @@
 {#if open || mine?.errors}
 	<form class="add" method="POST" action="?/addTodo" use:enhance>
 		<input type="hidden" name="listId" value={listId} />
-		<label>
-			<span class="sr">To-do</span>
+		<div class="field">
+			<label for="title-{listId}">To-do</label>
 			<!-- svelte-ignore a11y_autofocus -->
 			<input
+				id="title-{listId}"
 				name="title"
 				placeholder="Describe this to-do…"
 				value={value('title')}
 				autofocus
 				required
 			/>
-		</label>
-		{#if mine?.errors?.title}<p class="error">{mine.errors.title}</p>{/if}
-		<div class="row">
-			<label>
-				Due on
-				<input type="date" name="dueOn" value={value('dueOn')} />
-			</label>
+			{#if mine?.errors?.title}<p class="error">{mine.errors.title}</p>{/if}
 		</div>
-		{#if mine?.errors?.dueOn}<p class="error">{mine.errors.dueOn}</p>{/if}
-		<label>
-			Notes
-			<textarea name="notes" rows="2" placeholder="Add extra details…" value={value('notes')}
-			></textarea>
-		</label>
+		<div class="field due">
+			<label for="due-{listId}">Due on</label>
+			<input id="due-{listId}" type="date" name="dueOn" value={value('dueOn')} />
+			{#if mine?.errors?.dueOn}<p class="error">{mine.errors.dueOn}</p>{/if}
+		</div>
+		<div class="field">
+			<label for="notes-{listId}">Notes</label>
+			<textarea
+				id="notes-{listId}"
+				name="notes"
+				rows="2"
+				placeholder="Add extra details…"
+				value={value('notes')}></textarea>
+		</div>
 		<div class="actions">
-			<button type="submit">Add this to-do</button>
-			<button type="button" class="link" onclick={() => (open = false)}>Cancel</button>
+			<button class="btn primary" type="submit">Add this to-do</button>
+			<button class="btn" type="button" onclick={() => (open = false)}>Cancel</button>
 		</div>
 	</form>
 {:else}
-	<button class="link add-button" onclick={() => (open = true)}>+ Add a to-do</button>
+	<button class="add-button" onclick={() => (open = true)}>+ Add a to-do</button>
 {/if}
 
 <style>
 	.add {
-		display: grid;
-		gap: 0.5rem;
-		margin: 0.5rem 0 0 1.8rem;
-		padding: 0.75rem;
-		border: 1px solid #dde0e5;
-		border-radius: 8px;
-		background: #fafbfc;
+		margin: var(--space) 0 0 calc(var(--space) * 4);
+		padding: calc(var(--space) * 2);
+		border: 1px solid var(--border-soft);
+		border-radius: var(--radius);
+		background: var(--bg);
 	}
-	.row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem;
-	}
-	label {
-		display: grid;
-		gap: 0.2rem;
-		font-size: 0.85rem;
-		color: #444;
-	}
-	input,
-	textarea {
-		font: inherit;
-		padding: 0.35rem 0.5rem;
-		border: 1px solid #c8ccd3;
-		border-radius: 6px;
+	.field.due {
+		max-width: 200px;
 	}
 	.actions {
 		display: flex;
-		gap: 0.75rem;
-		align-items: center;
+		gap: var(--space);
 	}
 	.add-button {
-		margin-left: 1.8rem;
+		margin: 4px 0 0 calc(var(--space) * 4);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--accent);
+		font: 600 var(--step--1) / 1.4 var(--font);
+		cursor: pointer;
 	}
-	.error {
-		margin: 0;
-		color: #a32116;
-		font-size: 0.85rem;
-	}
-	.sr {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
+	.add-button:hover {
+		text-decoration: underline;
 	}
 </style>

@@ -18,7 +18,9 @@
 			aria-label={done ? `Mark "${item.title}" not done` : `Mark "${item.title}" done`}
 			aria-pressed={done}
 		>
-			{#if done}✓{/if}
+			{#if done}
+				<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>
+			{/if}
 		</button>
 	</form>
 	<div class="body">
@@ -28,60 +30,67 @@
 		>
 			{item.title}
 		</a>
-		<span class="meta">
-			{#if item.dueOn}<DueBadge dueOn={item.dueOn} {today} {done} />{/if}
-			{#if item.notes}<span class="has-notes" title="Has notes">¶</span>{/if}
-		</span>
+		{#if item.dueOn}<DueBadge dueOn={item.dueOn} {today} {done} />{/if}
+		{#if item.notes}<span class="notes muted" title="Has notes">Notes</span>{/if}
 	</div>
 </li>
 
 <style>
 	.todo {
 		display: flex;
-		gap: 0.6rem;
+		gap: calc(var(--space) * 1.5);
 		align-items: flex-start;
-		padding: 0.35rem 0;
+		padding: 6px 0;
 		list-style: none;
 	}
+	form {
+		display: contents;
+	}
 	.check {
-		width: 1.2rem;
-		height: 1.2rem;
-		margin-top: 0.15rem;
-		border: 2px solid #8a8f98;
-		border-radius: 4px;
-		background: white;
-		color: white;
-		font-size: 0.8rem;
-		line-height: 1;
+		flex: none;
+		width: 20px;
+		height: 20px;
+		margin-top: 2px;
 		padding: 0;
+		border: 1.5px solid var(--border);
+		border-radius: var(--radius-sm);
+		background: var(--bg);
 		cursor: pointer;
 	}
+	.check:hover {
+		border-color: var(--muted);
+	}
+	.check svg {
+		width: 100%;
+		height: 100%;
+		fill: none;
+		stroke: var(--accent-ink);
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
 	.done .check {
-		background: #2f8f4e;
-		border-color: #2f8f4e;
+		background: var(--accent);
+		border-color: var(--accent);
 	}
 	.body {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem 0.6rem;
+		gap: 4px calc(var(--space) * 1.25);
 		align-items: baseline;
 	}
 	.title {
-		color: inherit;
+		color: var(--text);
 		text-decoration: none;
 	}
 	.title:hover {
 		text-decoration: underline;
 	}
 	.done .title {
-		color: #777;
+		color: var(--muted);
 		text-decoration: line-through;
 	}
-	.meta {
-		display: inline-flex;
-		gap: 0.4rem;
-		align-items: baseline;
-		font-size: 0.85rem;
-		color: #555;
+	.notes {
+		font-size: var(--step--1);
 	}
 </style>

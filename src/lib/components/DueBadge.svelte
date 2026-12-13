@@ -12,23 +12,23 @@
 
 <style>
 	.due {
-		font-size: 0.8rem;
-		padding: 0.1rem 0.45rem;
+		font-size: var(--step--1);
+		font-weight: 600;
+		padding: 1px 10px;
 		border-radius: 999px;
-		background: #eef0f3;
-		color: #444;
+		border: 1px solid var(--border-soft);
+		color: var(--muted);
 		white-space: nowrap;
 	}
 	.overdue {
-		background: #fde8e6;
-		color: #a32116;
+		color: var(--danger);
+		border-color: currentColor;
 	}
 	.today {
-		background: #fff1d6;
-		color: #8a5300;
+		color: var(--tool);
+		border-color: currentColor;
 	}
 	.soon {
-		background: #e6f0fd;
-		color: #1d4f91;
+		color: var(--accent);
 	}
 </style>

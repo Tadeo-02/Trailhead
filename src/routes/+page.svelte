@@ -92,11 +92,6 @@
 	.upcoming {
 		margin-top: calc(var(--space) * 5);
 	}
-	.upcoming :global(h2) {
-		font-size: var(--step-1);
-		color: var(--tool);
-		margin-bottom: calc(var(--space) * 1.5);
-	}
 	.hint {
 		margin: 0;
 	}

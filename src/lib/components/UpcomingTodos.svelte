@@ -6,55 +6,70 @@
 	let { items, today }: { items: UpcomingTodo[]; today: string } = $props();
 </script>
 
-<section class="upcoming" aria-labelledby="upcoming-heading">
-	<h2 id="upcoming-heading">Upcoming to-dos</h2>
-	{#if items.length === 0}
-		<p class="empty">Nothing due in the next two weeks.</p>
-	{:else}
-		<ul>
-			{#each items as item (item.id)}
-				<li>
-					<DueBadge dueOn={item.dueOn} {today} />
-					<a
-						href={resolve('/projects/[id]/todos/items/[todoId]', {
-							id: item.projectId,
-							todoId: item.id
-						})}
-					>
-						{item.title}
-					</a>
-					<span class="where">
-						<a href={resolve('/projects/[id]/todos', { id: item.projectId })}>{item.projectName}</a>
-						· {item.listName}
-					</span>
-				</li>
-			{/each}
-		</ul>
-	{/if}
-</section>
+<h2>Coming up</h2>
+{#if items.length === 0}
+	<p class="muted empty">Nothing overdue and nothing due in the next two weeks.</p>
+{:else}
+	<ul>
+		{#each items as item (item.id)}
+			<li>
+				<DueBadge dueOn={item.dueOn} {today} />
+				<a
+					class="title"
+					href={resolve('/projects/[id]/todos/items/[todoId]', {
+						id: item.projectId,
+						todoId: item.id
+					})}
+				>
+					{item.title}
+				</a>
+				<span class="where muted">
+					<a href={resolve('/projects/[id]/todos', { id: item.projectId })}>{item.projectName}</a>
+					· {item.listName}
+				</span>
+			</li>
+		{/each}
+	</ul>
+{/if}
 
 <style>
+	h2 {
+		font-size: var(--step-1);
+		color: var(--tool);
+		margin-bottom: calc(var(--space) * 1.5);
+	}
 	ul {
+		list-style: none;
 		padding: 0;
 		margin: 0;
-		display: grid;
-		gap: 0.5rem;
+		border: 1px solid var(--border-soft);
+		border-radius: var(--radius);
 	}
 	li {
-		list-style: none;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.25rem 0.6rem;
+		gap: 4px calc(var(--space) * 1.5);
 		align-items: baseline;
+		padding: 10px 16px;
+	}
+	li + li {
+		border-top: 1px solid var(--border-soft);
+	}
+	.title {
+		color: var(--text);
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.title:hover {
+		text-decoration: underline;
 	}
 	.where {
-		font-size: 0.85rem;
-		color: #666;
+		font-size: var(--step--1);
 	}
 	.where a {
 		color: inherit;
 	}
 	.empty {
-		color: #666;
+		margin: 0;
 	}
 </style>
