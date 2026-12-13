@@ -65,6 +65,34 @@ describe('project store', () => {
 		expect(store.isToolEnabled(p.id, 'todos')).toBe(true);
 	});
 
+	it('keeps a custom tool order, leaving switched-off tools in their slots', () => {
+		const p = store.createProject({ name: 'Order', description: null });
+		const keys = () => store.getProject(p.id)!.tools.map((t) => t.key);
+		expect(keys()).toEqual(['todos', 'messages', 'chat', 'docs', 'schedule', 'checkins', 'cards']);
+
+		store.setToolOrder(p.id, [
+			'cards',
+			'todos',
+			'messages',
+			'chat',
+			'docs',
+			'schedule',
+			'checkins'
+		]);
+		expect(keys()[0]).toBe('cards');
+
+		// Switch chat off; reordering the visible tools must not move it.
+		store.setTools(p.id, ['cards', 'todos', 'messages', 'docs', 'schedule', 'checkins']);
+		expect(keys()).toEqual(['cards', 'todos', 'messages', 'chat', 'docs', 'schedule', 'checkins']);
+		store.setToolOrder(p.id, ['schedule', 'cards', 'todos', 'messages', 'docs', 'checkins']);
+		expect(keys()).toEqual(['schedule', 'cards', 'todos', 'chat', 'messages', 'docs', 'checkins']);
+		expect(store.isToolEnabled(p.id, 'chat')).toBe(false);
+
+		// Toggling tools keeps the order.
+		store.setTools(p.id, ['todos']);
+		expect(keys()[0]).toBe('schedule');
+	});
+
 	it('lists pinned projects first, by name', () => {
 		const a = store.createProject({ name: 'Zeta', description: null });
 		store.createProject({ name: 'Middle', description: null });

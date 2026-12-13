@@ -25,7 +25,9 @@ export const project = sqliteTable('project', {
 		.$defaultFn(() => new Date())
 });
 
-// Which tools are switched on for a project. Keys come from src/lib/tools.ts.
+// Which tools are switched on for a project, and the order they show in.
+// Keys come from src/lib/tools.ts. A null position (rows saved before tools
+// could be reordered) falls back to the catalog order.
 export const projectTool = sqliteTable(
 	'project_tool',
 	{
@@ -33,7 +35,8 @@ export const projectTool = sqliteTable(
 			.notNull()
 			.references(() => project.id, { onDelete: 'cascade' }),
 		tool: text('tool').notNull(),
-		enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true)
+		enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+		position: integer('position')
 	},
 	(t) => [primaryKey({ columns: [t.projectId, t.tool] })]
 );

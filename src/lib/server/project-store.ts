@@ -2,7 +2,15 @@ import { and, eq } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './db/schema';
 import { project, projectTool } from './db/schema';
-import { TOOLS, TOOL_KEYS, type Tool, type ToolKey } from '../tools';
+import {
+	TOOLS,
+	TOOL_KEYS,
+	getTool,
+	mergeToolOrder,
+	orderTools,
+	type Tool,
+	type ToolKey
+} from '../tools';
 import { isIsoDate } from '../todos';
 
 type DB = BetterSQLite3Database<typeof schema>;
@@ -68,6 +76,20 @@ export function createProjectStore(db: DB) {
 		return TOOLS.map((t) => ({ projectId, tool: t.key, enabled: enabled.includes(t.key) }));
 	}
 
+	function getProject(id: string): ProjectWithTools | undefined {
+		const row = db.select().from(project).where(eq(project.id, id)).get();
+		if (!row) return undefined;
+		const rows = db.select().from(projectTool).where(eq(projectTool.projectId, id)).all();
+		const enabled = new Map(rows.map((r) => [r.tool, r.enabled]));
+		const positions = new Map(rows.map((r) => [r.tool as ToolKey, r.position]));
+		// A tool with no saved row (e.g. one added to the catalog later) counts as on.
+		const tools = orderTools(positions).map((key) => ({
+			...getTool(key),
+			enabled: enabled.get(key) ?? true
+		}));
+		return { ...row, tools };
+	}
+
 	return {
 		/** Pinned projects first (by name), then the rest, newest first. */
 		listProjects(): Project[] {
@@ -82,21 +104,7 @@ export function createProjectStore(db: DB) {
 				});
 		},
 
-		getProject(id: string): ProjectWithTools | undefined {
-			const row = db.select().from(project).where(eq(project.id, id)).get();
-			if (!row) return undefined;
-			const saved = new Map(
-				db
-					.select()
-					.from(projectTool)
-					.where(eq(projectTool.projectId, id))
-					.all()
-					.map((r) => [r.tool, r.enabled])
-			);
-			// A tool with no saved row (e.g. one added to the catalog later) counts as on.
-			const tools = TOOLS.map((t) => ({ ...t, enabled: saved.get(t.key) ?? true }));
-			return { ...row, tools };
-		},
+		getProject,
 
 		createProject(input: ProjectInput, tools: readonly ToolKey[] = TOOL_KEYS): Project {
 			return db.transaction((tx) => {
@@ -125,6 +133,31 @@ export function createProjectStore(db: DB) {
 						})
 						.run();
 				}
+			});
+		},
+
+		/**
+		 * Save the order tools show in. `visible` is the tools on the project page
+		 * (the switched-on ones) in their new order; switched-off tools keep their slots.
+		 */
+		setToolOrder(id: string, visible: readonly string[]): void {
+			const current = getProject(id);
+			if (!current) return;
+			const order = mergeToolOrder(
+				current.tools.map((t) => t.key),
+				visible
+			);
+			const enabled = new Map(current.tools.map((t) => [t.key, t.enabled]));
+			db.transaction((tx) => {
+				order.forEach((tool, position) => {
+					tx.insert(projectTool)
+						.values({ projectId: id, tool, enabled: enabled.get(tool) ?? true, position })
+						.onConflictDoUpdate({
+							target: [projectTool.projectId, projectTool.tool],
+							set: { position }
+						})
+						.run();
+				});
 			});
 		},
 
