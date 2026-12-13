@@ -212,3 +212,37 @@ export const hillMove = sqliteTable(
 );
 
 export type HillMove = typeof hillMove.$inferSelect;
+
+// Schedule: dated events and milestones on a project's calendar.
+export const scheduleEntry = sqliteTable(
+	'schedule_entry',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		// 'event' or 'milestone'. A milestone is a single all-day marker.
+		kind: text('kind', { enum: ['event', 'milestone'] })
+			.notNull()
+			.default('event'),
+		title: text('title').notNull(),
+		notes: text('notes'),
+		// Calendar dates as YYYY-MM-DD; endsOn is inclusive and null for one-day entries.
+		startsOn: text('starts_on').notNull(),
+		endsOn: text('ends_on'),
+		// Local wall-clock times as HH:MM; both null means all day.
+		startTime: text('start_time'),
+		endTime: text('end_time'),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date()),
+		updatedAt: integer('updated_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('schedule_entry_project_idx').on(t.projectId, t.startsOn)]
+);
+
+export type ScheduleEntry = typeof scheduleEntry.$inferSelect;
