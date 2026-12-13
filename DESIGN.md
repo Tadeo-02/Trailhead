@@ -56,6 +56,10 @@ Sentence case everywhere; no all-caps labels.
 - `.field` label + input/textarea + optional `.error`
 - `.muted` secondary text
 
+Markdown (Message Board posts and comments) renders through
+`src/lib/components/Markdown.svelte`, which styles headings, lists, quotes
+and code with the same tokens. Write/preview editing uses `MarkdownField.svelte`.
+
 ## Wide views
 
 The Card Table board breaks out of `.wrap` to the full window width and
