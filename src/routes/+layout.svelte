@@ -17,6 +17,7 @@
 		<a class="brand" href={resolve('/')}>Trailhead</a>
 		<nav>
 			<a href={resolve('/')}>Home</a>
+			<a href={resolve('/lineup')}>Lineup</a>
 			<a class="btn primary" href={resolve('/projects/new')}>New project</a>
 		</nav>
 	</div>

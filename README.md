@@ -57,6 +57,7 @@ DATABASE_URL=local.db ORIGIN=http://localhost:3000 BODY_SIZE_LIMIT=100M node bui
 | Path                      | Page                                        |
 | ------------------------- | ------------------------------------------- |
 | `/`                       | Home: pinned projects, then all projects    |
+| `/lineup`                 | All projects on a 12-week timeline          |
 | `/projects/new`           | Create a project and pick its tools         |
 | `/projects/[id]`          | Project page with its switched-on tools     |
 | `/projects/[id]/settings` | Rename, switch tools on/off, delete         |

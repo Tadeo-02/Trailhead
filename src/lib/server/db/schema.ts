@@ -15,6 +15,10 @@ export const project = sqliteTable('project', {
 	name: text('name').notNull(),
 	description: text('description'),
 	pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
+	// When the work runs, as YYYY-MM-DD; drives the Lineup. Both optional, and
+	// endsOn (inclusive) needs startsOn. A start with no end means "ongoing".
+	startsOn: text('starts_on'),
+	endsOn: text('ends_on'),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())
