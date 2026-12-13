@@ -98,11 +98,18 @@ the "Running at the same time" list below is its text view. Today is a
 Only in answer to the person: border color on hover. Nothing animates on
 its own, and `prefers-reduced-motion` turns transitions off.
 
+## Timelines
+
+Check-in answers show as a timeline: a 2px `--border-soft` line on the left
+with an `--accent` dot (ringed in `--bg`) per day, the day in small bold text
+and the answer as Markdown beneath it.
+
 ## Hey!
 
 The header's Hey! button opens a native `popover` menu with the newest unread
 notifications; `/hey` is the full inbox plus the Focus panel. Each item leads
 with a short kind label in a role color (`--danger` overdue, `--pin` due
-today and milestones, `--accent` today's events, `--tool` comments). The
+today and milestones, `--accent` today's events and check-ins, `--tool`
+comments). The
 unread count sits in a `--tool` pill; while alerts are paused it turns into a
 muted "zz". Read items stay listed under "Seen" in `--muted`.
