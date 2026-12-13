@@ -85,3 +85,12 @@ The list under the hill doubles as the chart's text view.
 
 Only in answer to the person: border color on hover. Nothing animates on
 its own, and `prefers-reduced-motion` turns transitions off.
+
+## Hey!
+
+The header's Hey! button opens a native `popover` menu with the newest unread
+notifications; `/hey` is the full inbox plus the Focus panel. Each item leads
+with a short kind label in a role color (`--danger` overdue, `--pin` due
+today and milestones, `--accent` today's events, `--tool` comments). The
+unread count sits in a `--tool` pill; while alerts are paused it turns into a
+muted "zz". Read items stay listed under "Seen" in `--muted`.
