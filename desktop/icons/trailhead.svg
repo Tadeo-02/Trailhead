@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+	<title>Trailhead</title>
+	<rect x="8" y="8" width="240" height="240" rx="56" fill="#16242b" stroke="#3a4e58" stroke-width="6" />
+	<path d="M30 196 L104 78 L136 124 L160 96 L226 196 Z" fill="#24363f" stroke="#e8eef0" stroke-width="12" stroke-linejoin="round" />
+	<path d="M104 78 L84 110 L98 104 L110 116 L122 104 Z" fill="#e8eef0" stroke="#e8eef0" stroke-width="6" stroke-linejoin="round" />
+	<path d="M128 196 C 150 178, 104 170, 124 152 S 160 140, 146 124" fill="none" stroke="#f0a58f" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 22" />
+	<circle cx="146" cy="124" r="10" fill="#7fc8e8" />
+</svg>
