@@ -3,9 +3,10 @@
 	import '@fontsource-variable/figtree';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import HeyMenu from '#lib/components/HeyMenu.svelte';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { children, data }: LayoutProps = $props();
 </script>
 
 <svelte:head>
@@ -18,6 +19,7 @@
 		<nav>
 			<a href={resolve('/')}>Home</a>
 			<a href={resolve('/lineup')}>Lineup</a>
+			<HeyMenu {...data.hey} />
 			<a class="btn primary" href={resolve('/projects/new')}>New project</a>
 		</nav>
 	</div>

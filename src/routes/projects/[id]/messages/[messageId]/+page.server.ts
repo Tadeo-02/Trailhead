@@ -7,12 +7,15 @@ import {
 	getMessage,
 	updateComment
 } from '#lib/server/messages.ts';
+import { markMessageRead } from '#lib/server/hey.ts';
 import { parseCommentForm } from '#lib/messages.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params }) => {
 	const msg = getMessage(db, params.id, params.messageId);
 	if (!msg) error(404, 'Message not found');
+	// Seeing the thread clears its comments from Hey!.
+	markMessageRead(db, msg.id);
 	return { message: msg };
 };
 

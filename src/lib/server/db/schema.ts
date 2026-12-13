@@ -364,3 +364,29 @@ export const docsItem = sqliteTable(
 
 export type DocsFolder = typeof docsFolder.$inferSelect;
 export type DocsItem = typeof docsItem.$inferSelect;
+
+// --- Hey! (notifications inbox) ---------------------------------------------
+// The inbox itself is built on the fly from to-dos, the schedule, comments and
+// other tools (see src/lib/server/hey.ts). Only what the person has seen and
+// their focus settings are stored.
+
+/** Notifications the person has read, keyed by the item's stable key (e.g. `comment:<id>`). */
+export const heyRead = sqliteTable('hey_read', {
+	key: text('key').primaryKey(),
+	readAt: integer('read_at', { mode: 'timestamp' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+/** One row (id 1): quiet hours and a manual pause that hold back the Hey! badge. */
+export const heySettings = sqliteTable('hey_settings', {
+	id: integer('id').primaryKey(),
+	quietEnabled: integer('quiet_enabled', { mode: 'boolean' }).notNull().default(false),
+	// Local wall-clock times as HH:MM. A start after the end wraps past midnight.
+	quietStart: text('quiet_start').notNull().default('18:00'),
+	quietEnd: text('quiet_end').notNull().default('08:00'),
+	quietWeekends: integer('quiet_weekends', { mode: 'boolean' }).notNull().default(false),
+	pausedUntil: integer('paused_until', { mode: 'timestamp' })
+});
+
+export type HeySettings = typeof heySettings.$inferSelect;
