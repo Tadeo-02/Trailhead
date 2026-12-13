@@ -17,6 +17,8 @@ export const GET: RequestHandler = ({ params, url }) => {
 	const body = buildCalendar({
 		projectId: project.id,
 		projectName: project.name,
+		projectStartsOn: project.startsOn,
+		projectEndsOn: project.endsOn,
 		entries: getAllEntries(db, project.id),
 		todos: getDueTodos(db, project.id),
 		origin: url.origin

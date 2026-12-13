@@ -8,7 +8,9 @@
 		formatDay,
 		formatMonth,
 		formatTime,
-		weekdayNames
+		projectMarks,
+		weekdayNames,
+		type ProjectMark
 	} from '#lib/schedule.ts';
 	import type { PageProps } from './$types';
 
@@ -21,6 +23,7 @@
 		resolve(`/projects/[id]/schedule?month=${data.month}&new=${day}`, { id: project.id });
 	const entryHref = (entryId: string) =>
 		resolve('/projects/[id]/schedule/[entryId]', { id: project.id, entryId });
+	const settingsHref = $derived(resolve('/projects/[id]/settings', { id: project.id }));
 	const todoHref = (todoId: string) =>
 		resolve('/projects/[id]/todos/items/[todoId]', { id: project.id, todoId });
 
@@ -30,7 +33,22 @@
 
 	const names = weekdayNames();
 
+	// The project's own start and end dates, set in its settings.
+	const marks = $derived(projectMarks(project));
+	const inProject = (day: string) =>
+		!!project.startsOn && !!project.endsOn && project.startsOn <= day && day <= project.endsOn;
+	const projectRange = $derived(
+		project.startsOn
+			? project.endsOn && project.endsOn !== project.startsOn
+				? `${formatDay(project.startsOn, data.today)} – ${formatDay(project.endsOn, data.today)}`
+				: project.endsOn
+					? formatDay(project.startsOn, data.today)
+					: `From ${formatDay(project.startsOn, data.today)}, ongoing`
+			: null
+	);
+
 	interface DayItems {
+		marks: ProjectMark[];
 		entries: typeof data.entries;
 		todos: typeof data.todos;
 	}
@@ -39,6 +57,7 @@
 			data.weeks.flat().map((day) => [
 				day,
 				{
+					marks: marks.filter((m) => m.on === day),
 					entries: data.entries.filter((e) => coversDay(e, day)),
 					todos: data.todos.filter((t) => t.dueOn === day)
 				}
@@ -51,7 +70,7 @@
 			.filter((day) => day.startsWith(data.month))
 			.filter((day) => {
 				const items = days.get(day)!;
-				return items.entries.length + items.todos.length > 0;
+				return items.marks.length + items.entries.length + items.todos.length > 0;
 			})
 	);
 
@@ -63,6 +82,21 @@
 		copied = true;
 		setTimeout(() => (copied = false), 2000);
 	}
+
+	// Coming up: events and milestones, with the project's own dates slotted in by day.
+	type Upcoming =
+		| { type: 'entry'; on: string; entry: (typeof data.entries)[number] }
+		| { type: 'mark'; on: string; mark: ProjectMark };
+	const upcoming = $derived(
+		[
+			...data.upcoming.map((entry): Upcoming => ({ type: 'entry', on: entry.startsOn, entry })),
+			...marks
+				.filter((mark) => mark.on >= data.today)
+				.map((mark): Upcoming => ({ type: 'mark', on: mark.on, mark }))
+		]
+			.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0))
+			.slice(0, 5)
+	);
 
 	function whenLabel(entry: (typeof data.entries)[number]): string {
 		let label = formatDay(entry.startsOn, data.today);
@@ -135,7 +169,16 @@
 {/if}
 
 <nav class="month-nav" aria-label="Month">
-	<h2>{formatMonth(data.month)}</h2>
+	<div class="month-title">
+		<h2>{formatMonth(data.month)}</h2>
+		{#if projectRange}
+			<p class="project-range muted">
+				<span class="flag" aria-hidden="true"></span>
+				<span>Project: {projectRange}</span>
+				<a href={settingsHref}>Edit dates</a>
+			</p>
+		{/if}
+	</div>
 	<div>
 		<a class="btn" href={monthHref(addMonths(data.month, -1))} aria-label="Previous month">‹</a>
 		{#if data.month !== data.today.slice(0, 7)}
@@ -148,6 +191,14 @@
 {#snippet dayItems(day: string)}
 	{@const items = days.get(day)!}
 	<ul class="items">
+		{#each items.marks as mark (mark.kind)}
+			<li>
+				<a class="item project-mark" href={settingsHref} title="{mark.label}: {project.name}">
+					<span class="flag" aria-hidden="true"></span>
+					<span class="title">{mark.label}</span>
+				</a>
+			</li>
+		{/each}
 		{#each items.entries as entry (entry.id)}
 			<li>
 				<a
@@ -185,6 +236,7 @@
 					class="day"
 					class:outside={!day.startsWith(data.month)}
 					class:today={day === data.today}
+					class:in-project={inProject(day)}
 					role="gridcell"
 				>
 					<a
@@ -215,6 +267,9 @@
 </div>
 
 <p class="legend muted">
+	{#if marks.length > 0}
+		<span><span class="flag" aria-hidden="true"></span> Project start / end</span>
+	{/if}
 	<span><span class="diamond" aria-hidden="true"></span> Milestone</span>
 	<span><span class="box" aria-hidden="true"></span> To-do due</span>
 	<span class="hint">Click a date to add something on it.</span>
@@ -222,17 +277,26 @@
 
 <section class="upcoming">
 	<h2>Coming up</h2>
-	{#if data.upcoming.length === 0}
+	{#if upcoming.length === 0}
 		<p class="muted">No events or milestones ahead.</p>
 	{:else}
 		<ul>
-			{#each data.upcoming as entry (entry.id)}
+			{#each upcoming as item (item.type === 'entry' ? item.entry.id : `mark-${item.mark.kind}`)}
 				<li>
-					<span class="when muted">{whenLabel(entry)}</span>
-					<a class:milestone={entry.kind === 'milestone'} href={entryHref(entry.id)}>
-						{#if entry.kind === 'milestone'}<span class="diamond" aria-hidden="true"></span>{/if}
-						{entry.title}
-					</a>
+					{#if item.type === 'entry'}
+						{@const entry = item.entry}
+						<span class="when muted">{whenLabel(entry)}</span>
+						<a class:milestone={entry.kind === 'milestone'} href={entryHref(entry.id)}>
+							{#if entry.kind === 'milestone'}<span class="diamond" aria-hidden="true"></span>{/if}
+							{entry.title}
+						</a>
+					{:else}
+						<span class="when muted">{formatDay(item.on, data.today)}</span>
+						<a class="project-mark" href={settingsHref}>
+							<span class="flag" aria-hidden="true"></span>
+							{item.mark.label}
+						</a>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -321,7 +385,15 @@
 	.month-nav h2 {
 		font-size: var(--step-2);
 	}
-	.month-nav div {
+	.project-range {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 2px 6px;
+		margin: 4px 0 0;
+		font-size: var(--step--1);
+	}
+	.month-nav > div:last-child {
 		display: flex;
 		gap: var(--space);
 	}
@@ -360,6 +432,10 @@
 	}
 	.day.outside {
 		background: var(--bg);
+	}
+	/* Days between the project's start and end get a thin accent rule along the top. */
+	.day.in-project {
+		box-shadow: inset 0 2px 0 var(--accent);
 	}
 	.day.outside .date {
 		color: var(--muted);
@@ -429,6 +505,10 @@
 	.item.todo {
 		color: var(--muted);
 	}
+	.item.project-mark {
+		color: var(--accent);
+		font-weight: 650;
+	}
 	.item.todo.done .title {
 		text-decoration: line-through;
 	}
@@ -445,6 +525,16 @@
 		height: 8px;
 		background: var(--tool);
 		transform: rotate(45deg);
+	}
+	/* A small pennant: the project's own start or end. */
+	.flag {
+		display: inline-block;
+		flex-shrink: 0;
+		width: 9px;
+		height: 10px;
+		background: var(--accent);
+		/* Pole down the left, pennant off the top. */
+		clip-path: polygon(0 0, 100% 30%, 18% 60%, 18% 100%, 0 100%);
 	}
 	.box {
 		display: inline-block;
@@ -533,6 +623,10 @@
 	}
 	.upcoming a:hover {
 		text-decoration: underline;
+	}
+	.upcoming a.project-mark {
+		color: var(--accent);
+		font-weight: 650;
 	}
 	.upcoming a.milestone {
 		color: var(--tool);

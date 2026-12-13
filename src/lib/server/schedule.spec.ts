@@ -113,6 +113,8 @@ describe('iCal feed', () => {
 		const ics = buildCalendar({
 			projectId: 'p1',
 			projectName: 'Website, v2',
+			projectStartsOn: '2026-12-01',
+			projectEndsOn: '2026-12-18',
 			origin: 'http://localhost:3000',
 			now,
 			entries: [
@@ -148,8 +150,12 @@ describe('iCal feed', () => {
 		expect(ics).toContain('DTSTART;VALUE=DATE:20261220\r\nDTEND;VALUE=DATE:20261221');
 		expect(ics).toContain('DTSTART;VALUE=DATE:20261228\r\nDTEND;VALUE=DATE:20270101');
 		expect(ics).toContain('UID:todo-t1@trailhead');
+		expect(ics).toContain(
+			'UID:project-p1-start@trailhead\r\nDTSTAMP:20261213T120000Z\r\nSUMMARY:Project starts: Website\\, v2\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261202'
+		);
+		expect(ics).toContain('SUMMARY:Project ends: Website\\, v2\r\nDTSTART;VALUE=DATE:20261218');
 		expect(ics).toContain('SUMMARY:Due: Ship');
 		expect(ics).toContain('URL:http://localhost:3000/projects/p1/schedule/e1');
-		expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(4);
+		expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(6);
 	});
 });
