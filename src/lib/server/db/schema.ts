@@ -71,6 +71,52 @@ export const todo = sqliteTable(
 export type TodoList = typeof todoList.$inferSelect;
 export type Todo = typeof todo.$inferSelect;
 
+// Card Table: a project's kanban board. Columns hold cards; Triage, Not now and
+// Done are built in (see src/lib/cards.ts), the rest are the person's own.
+export const cardColumn = sqliteTable(
+	'card_column',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		// 'triage' | 'not_now' | 'done' | 'custom'
+		kind: text('kind').notNull().default('custom'),
+		position: integer('position').notNull().default(0),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('card_column_project_idx').on(t.projectId)]
+);
+
+export const card = sqliteTable(
+	'card',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		columnId: text('column_id')
+			.notNull()
+			.references(() => cardColumn.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		notes: text('notes'),
+		// Calendar date as YYYY-MM-DD, like todo.due_on.
+		dueOn: text('due_on'),
+		position: integer('position').notNull().default(0),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('card_column_idx').on(t.columnId)]
+);
+
+export type CardColumn = typeof cardColumn.$inferSelect;
+export type Card = typeof card.$inferSelect;
+
 // Hill charts: where a to-do list sits on the hill, and every move it made.
 // Position runs 0–100: the left half is "figuring it out", the right half "making it happen".
 export const hillPosition = sqliteTable('hill_position', {
