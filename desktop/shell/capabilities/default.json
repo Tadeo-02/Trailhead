@@ -1,0 +1,7 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "default",
+	"description": "The Trailhead window gets no access to native APIs: it is a normal web page.",
+	"windows": ["main"],
+	"permissions": []
+}

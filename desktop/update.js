@@ -1,10 +1,12 @@
 // `npm run update`: pull main, install packages, back up and migrate the
-// database, rebuild, and refresh the app shortcut. Used by the CLI and by the
+// database, rebuild (the web app and the Tauri app window), and refresh the
+// app shortcut. Used by the CLI and by the
 // tray's Update entry (which passes a log function instead of a terminal).
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { dataDir, isWindows, repoDir, settings } from './config.js';
+import { dataDir, isWindows, repoDir, settings, shellBinary, shellDir } from './config.js';
 
 const BACKUPS_KEPT = 5;
 
@@ -109,6 +111,67 @@ export async function build({ log } = {}) {
 }
 
 /**
+ * Finds cargo (Rust's build tool): on PATH, or where rustup puts it, since a
+ * launcher started from the desktop may not have ~/.cargo/bin on its PATH.
+ */
+export function findCargo() {
+	const name = isWindows ? 'cargo.exe' : 'cargo';
+	const dirs = [
+		...(process.env.PATH || '').split(path.delimiter).filter(Boolean),
+		path.join(process.env.CARGO_HOME || path.join(os.homedir(), '.cargo'), 'bin')
+	];
+	for (const dir of dirs) {
+		const file = path.join(dir, name);
+		if (existsSync(file)) return file;
+	}
+	return null;
+}
+
+/**
+ * Builds the Tauri app window (desktop/shell) with `cargo build --release`.
+ * The first build takes a few minutes; later ones only rebuild what changed.
+ * Without `required`, a missing Rust toolchain or a failed build only warns:
+ * Trailhead then keeps opening in a browser window.
+ */
+export async function buildShell({ log, required = false } = {}) {
+	const say = log ?? ((line) => console.log(`\n${line}`));
+	const cargo = findCargo();
+	if (!cargo) {
+		const message =
+			'Rust is not installed, so the app window was not built (Trailhead opens in a browser window instead). See "App window" in the README.';
+		if (required) throw new Error(message);
+		say(message);
+		return false;
+	}
+	// Windows can't replace a running .exe, but it can rename it: move the old
+	// one aside so an open Trailhead window doesn't block the build.
+	if (isWindows && existsSync(shellBinary)) {
+		try {
+			rmSync(`${shellBinary}.old`, { force: true });
+			renameSync(shellBinary, `${shellBinary}.old`);
+		} catch {
+			// cargo will report it if the file really is in the way
+		}
+	}
+	say('Building the app window (the first time takes a few minutes)…');
+	try {
+		await run(cargo, ['build', '--release', '--manifest-path', path.join(shellDir, 'Cargo.toml')], {
+			log
+		});
+		return true;
+	} catch (error) {
+		if (isWindows && !existsSync(shellBinary) && existsSync(`${shellBinary}.old`)) {
+			renameSync(`${shellBinary}.old`, shellBinary);
+		}
+		if (required) throw error;
+		say(
+			`The app window did not build (${error.message}); Trailhead keeps using the previous one or a browser window. Run \`npm run desktop:window\` to see why.`
+		);
+		return false;
+	}
+}
+
+/**
  * The whole update. The server must be stopped first (Windows locks the
  * better-sqlite3 binary while it runs).
  */
@@ -138,6 +201,7 @@ export async function runUpdate({ log } = {}) {
 	}
 	say('Building…');
 	await build({ log });
+	await buildShell({ log });
 	// A fresh process, so a shortcut change that came with the pull is used.
 	await run(process.execPath, [path.join(repoDir, 'desktop', 'trailhead.js'), 'shortcut'], { log });
 	say('Update finished.');

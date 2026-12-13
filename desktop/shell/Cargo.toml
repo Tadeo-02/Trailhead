@@ -1,0 +1,42 @@
+# The Trailhead app window: a small native program (Rust + Tauri 2) that shows
+# the Trailhead server in the operating system's own web view. See README.md
+# in this folder for how the pieces fit together.
+[package]
+name = "trailhead"
+version = "0.1.0"
+description = "Trailhead's app window"
+edition = "2021"
+publish = false
+
+# The code lives in src/lib.rs so `cargo test` can reach it; src/main.rs only calls run().
+[lib]
+name = "trailhead_shell"
+path = "src/lib.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# Clicking the shortcut again focuses the open window instead of opening a second one.
+tauri-plugin-single-instance = "2"
+# Remembers the window's size, position and maximized state between runs.
+tauri-plugin-window-state = "2"
+# Opens links to other sites in your default browser (Zen, Firefox...).
+tauri-plugin-opener = "2"
+# URL parsing (Tauri uses the same crate; we need its query-string encoder).
+url = "2"
+
+[features]
+# Without `custom-protocol` Tauri runs in "dev mode" and expects a dev server.
+# It is on by default so a plain `cargo build --release` gives a finished app.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+# Smaller binary: the window is a thin shell, it doesn't need to be fast to compile.
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

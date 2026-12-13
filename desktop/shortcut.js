@@ -43,6 +43,9 @@ function installLinux() {
 			'Terminal=false',
 			'Categories=Office;ProjectManagement;',
 			'StartupNotify=false',
+			// The app window's class (X11) and app id (Wayland): lets docks and
+			// Hyprland match the window to this entry and its icon.
+			'StartupWMClass=trailhead',
 			'Actions=Restart;Quit;',
 			'',
 			'[Desktop Action Restart]',

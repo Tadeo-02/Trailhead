@@ -8,6 +8,7 @@
 //   status     say whether it is running
 //   update     pull main, install, migrate the database, rebuild, restart if it was running
 //   install    first-time setup: data folder, database move, build, app shortcut
+//   window     build (or rebuild) the Tauri app window in desktop/shell
 //   uninstall  remove the app shortcut (your data stays)
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -70,13 +71,14 @@ async function stop({ quiet = false } = {}) {
 
 async function main() {
 	const [command = 'open', ...rest] = process.argv.slice(2);
-	const { url, browser } = settings();
+	const config = settings();
+	const { url } = config;
 
 	switch (command) {
 		case 'open':
 			try {
 				await ensureRunning();
-				openWindow(url, browser);
+				openWindow(url, config);
 			} catch (error) {
 				console.error(error.message);
 				notify('Trailhead could not start', error.message);
@@ -116,7 +118,12 @@ async function main() {
 			const { install } = await import('./install.js');
 			await install();
 			await ensureRunning();
-			openWindow(url, browser);
+			openWindow(url, config);
+			return;
+		}
+		case 'window': {
+			const { buildShell } = await import('./update.js');
+			await buildShell({ required: true });
 			return;
 		}
 		case 'uninstall': {

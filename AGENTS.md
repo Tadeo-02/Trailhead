@@ -134,6 +134,10 @@ renaming projects and switching tools on or off stay in the app.
   feature that agents should use gets a tool in `server.ts`, a line in the
   overview if it matters at a glance, a test in `server.spec.ts`, and a row in
   the table above.
+- The desktop launcher is plain Node in `desktop/`; the app window is a Tauri 2
+  (Rust) program in `desktop/shell` (see its README). After changing Rust code,
+  run `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
+  there.
 - Import shared code as `#lib/<path>.ts` (with the extension).
 - UI styling follows `DESIGN.md`.
 - Before pushing: `npm run lint`, `npm run check`, `npm test`, `npm run build`.
