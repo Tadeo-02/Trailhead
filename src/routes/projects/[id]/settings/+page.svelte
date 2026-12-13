@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
+	import ProjectDates from '#lib/components/ProjectDates.svelte';
 	import ToolPicker from '#lib/components/ToolPicker.svelte';
 	import type { PageProps } from './$types';
 
@@ -24,7 +25,7 @@
 	</p>
 
 	<section class="panel">
-		<h1>Name and description</h1>
+		<h1>Name, description and dates</h1>
 		<form
 			method="POST"
 			action="?/details"
@@ -44,6 +45,7 @@
 				>
 				{#if errors?.description}<p class="error">{errors.description}</p>{/if}
 			</div>
+			<ProjectDates startsOn={values.startsOn} endsOn={values.endsOn} {errors} />
 			<button class="btn primary">Save changes</button>
 			{#if saved === 'details'}<span class="ok" role="status">Saved</span>{/if}
 		</form>

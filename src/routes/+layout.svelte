@@ -18,6 +18,7 @@
 		<a class="brand" href={resolve('/')}>Trailhead</a>
 		<nav>
 			<a href={resolve('/')}>Home</a>
+			<a href={resolve('/lineup')}>Lineup</a>
 			<HeyMenu {...data.hey} />
 			<a class="btn primary" href={resolve('/projects/new')}>New project</a>
 		</nav>

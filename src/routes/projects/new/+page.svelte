@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
+	import ProjectDates from '#lib/components/ProjectDates.svelte';
 	import ToolPicker from '#lib/components/ToolPicker.svelte';
 	import { TOOL_KEYS } from '#lib/tools.ts';
 	import type { PageProps } from './$types';
@@ -34,6 +35,11 @@
 			>
 			{#if form?.errors?.description}<p class="error">{form.errors.description}</p>{/if}
 		</div>
+		<ProjectDates
+			startsOn={form?.values?.startsOn}
+			endsOn={form?.values?.endsOn}
+			errors={form?.errors}
+		/>
 		<ToolPicker enabled={form?.tools ?? TOOL_KEYS} />
 		<div class="actions">
 			<button class="btn primary">Create project</button>
