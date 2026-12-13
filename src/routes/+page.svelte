@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import PinButton from '#lib/components/PinButton.svelte';
+	import UpcomingTodos from '#lib/components/UpcomingTodos.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -49,6 +50,10 @@
 		{:else}
 			<p class="muted hint">Pin the projects you're working on most and they'll show up here.</p>
 		{/if}
+	</section>
+
+	<section>
+		<UpcomingTodos items={data.upcomingTodos} today={data.today} />
 	</section>
 
 	{#if data.others.length}
