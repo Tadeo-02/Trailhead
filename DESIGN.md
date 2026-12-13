@@ -101,6 +101,14 @@ next milestone. The "At once" strip counts projects per day: one is a quiet
 the "Running at the same time" list below is its text view. Today is a
 2px `--accent` line with an `--accent` pill in the week scale.
 
+## Arranging tools
+
+"Arrange tools" on a project page (`?arrange` in the URL, so it works
+without JavaScript) turns the tiles into a reorder view: dashed `--muted`
+tile borders, a grab cursor, and round ← → buttons beside each tool name.
+Tiles can be dragged; the one being dragged fades to 40%, and the others
+slide aside with a short `flip`. Every change saves at once.
+
 ## Motion
 
 Only in answer to the person: border color on hover. Nothing animates on

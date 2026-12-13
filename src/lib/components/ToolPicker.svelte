@@ -1,13 +1,24 @@
 <script lang="ts">
-	import { TOOLS, type ToolKey } from '#lib/tools.ts';
+	import { TOOLS, getTool, type ToolKey } from '#lib/tools.ts';
 
-	let { enabled, legend = 'Tools' }: { enabled: readonly ToolKey[]; legend?: string } = $props();
+	let {
+		enabled,
+		order,
+		legend = 'Tools'
+	}: {
+		enabled: readonly ToolKey[];
+		/** The project's tool order; defaults to the catalog order. */
+		order?: readonly ToolKey[];
+		legend?: string;
+	} = $props();
+
+	const tools = $derived(order ? order.map(getTool) : TOOLS);
 </script>
 
 <fieldset>
 	{#if legend}<legend>{legend}</legend>{:else}<legend class="sr-only">Tools</legend>{/if}
 	<ul>
-		{#each TOOLS as tool (tool.key)}
+		{#each tools as tool (tool.key)}
 			<li>
 				<label>
 					<input

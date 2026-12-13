@@ -63,7 +63,7 @@
 				({ update }) =>
 					update({ reset: false })}
 		>
-			<ToolPicker {enabled} legend="" />
+			<ToolPicker {enabled} order={project.tools.map((t) => t.key)} legend="" />
 			<button class="btn primary">Save tools</button>
 			{#if saved === 'tools'}<span class="ok" role="status">Saved</span>{/if}
 		</form>

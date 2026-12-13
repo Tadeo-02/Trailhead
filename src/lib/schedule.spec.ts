@@ -6,6 +6,7 @@ import {
 	isMonth,
 	monthGrid,
 	parseEntryForm,
+	projectMarks,
 	weekdayNames
 } from './schedule';
 
@@ -124,5 +125,21 @@ describe('entry form', () => {
 			form({ title: 'x', startsOn: '2026-12-14', endsOn: '2026-12-14' })
 		);
 		expect(parsed.ok && parsed.data.endsOn).toBeNull();
+	});
+});
+
+describe('project dates', () => {
+	it('marks the start and end, or only the start when ongoing', () => {
+		expect(projectMarks({ startsOn: null, endsOn: null })).toEqual([]);
+		expect(projectMarks({ startsOn: '2026-12-13', endsOn: '2026-12-18' })).toEqual([
+			{ kind: 'start', on: '2026-12-13', label: 'Project starts' },
+			{ kind: 'end', on: '2026-12-18', label: 'Project ends' }
+		]);
+		expect(projectMarks({ startsOn: '2026-12-13', endsOn: null })).toEqual([
+			{ kind: 'start', on: '2026-12-13', label: 'Project starts' }
+		]);
+		expect(projectMarks({ startsOn: '2026-12-13', endsOn: '2026-12-13' })).toEqual([
+			{ kind: 'single', on: '2026-12-13', label: 'Project starts and ends' }
+		]);
 	});
 });

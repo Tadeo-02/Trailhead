@@ -3,10 +3,14 @@
 import type { ScheduleEntry } from './db/schema';
 import type { DueTodo } from './schedule';
 import { addDays } from '#lib/todos.ts';
+import { projectMarks } from '#lib/schedule.ts';
 
 export interface FeedInput {
 	projectId: string;
 	projectName: string;
+	/** The project's own dates (YYYY-MM-DD), shown as all-day start and end marks. */
+	projectStartsOn?: string | null;
+	projectEndsOn?: string | null;
 	entries: ScheduleEntry[];
 	todos: DueTodo[];
 	/** Base URL of the app, e.g. "http://localhost:3000", for links back to each item. */
@@ -97,6 +101,25 @@ function todoLines(item: DueTodo, projectId: string, origin: string, now: Date):
 	];
 }
 
+function projectDateLines(input: FeedInput, now: Date): string[] {
+	const marks = projectMarks({
+		startsOn: input.projectStartsOn ?? null,
+		endsOn: input.projectEndsOn ?? null
+	});
+	return marks.flatMap((mark) => [
+		'BEGIN:VEVENT',
+		`UID:project-${input.projectId}-${mark.kind}@trailhead`,
+		`DTSTAMP:${utcStamp(now)}`,
+		`SUMMARY:${escapeText(`${mark.label}: ${input.projectName}`)}`,
+		`DTSTART;VALUE=DATE:${date(mark.on)}`,
+		`DTEND;VALUE=DATE:${date(addDays(mark.on, 1))}`,
+		'TRANSP:TRANSPARENT',
+		'CATEGORIES:Project',
+		`URL:${input.origin}/projects/${input.projectId}`,
+		'END:VEVENT'
+	]);
+}
+
 /** The whole feed as text, with CRLF line endings. */
 export function buildCalendar(input: FeedInput): string {
 	const now = input.now ?? new Date();
@@ -109,6 +132,7 @@ export function buildCalendar(input: FeedInput): string {
 		`X-WR-CALNAME:${escapeText(`${input.projectName} · Trailhead`)}`,
 		'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
 		'X-PUBLISHED-TTL:PT1H',
+		...projectDateLines(input, now),
 		...input.entries.flatMap((e) => entryLines(e, input.origin, now)),
 		...input.todos.flatMap((t) => todoLines(t, input.projectId, input.origin, now)),
 		'END:VCALENDAR'

@@ -130,6 +130,12 @@ On Arch, the tray needs a panel with a StatusNotifierItem tray, which Waybar has
 | `npm run db:studio` | Browse the database                  |
 | `npm run update`    | Update the desktop app (see above)   |
 
+`npm test -- --coverage` writes a coverage report to `coverage/` (open `coverage/lcov-report/index.html`).
+
+## CI
+
+GitHub Actions runs lint, type check, tests with coverage and the build on every push to `main` and every pull request. It then sends the results to [SonarQube Cloud](https://sonarcloud.io/project/overview?id=Tadeo-02_Trailhead) for code quality checks (bugs, code smells, duplication, coverage). The Sonar step is skipped when the `SONAR_TOKEN` secret isn't set. Settings live in `sonar-project.properties`.
+
 ## Layout
 
 - `desktop/` — the desktop launcher: background host, tray icon, shortcut, `npm run update`
