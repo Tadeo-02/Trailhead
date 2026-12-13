@@ -1,9 +1,11 @@
-// Opens Trailhead in its own window: a Chromium-family browser in app mode
-// (no tabs or address bar), or the default browser when none is installed.
+// Opens Trailhead in its own window. In order of preference:
+//  1. the Tauri app window (desktop/shell), when it has been built;
+//  2. a Chromium-family browser in app mode (no tabs or address bar);
+//  3. the default browser.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { isWindows } from './config.js';
+import { isWindows, shellBinary } from './config.js';
 
 const LINUX_BROWSERS = [
 	'chromium',
@@ -50,13 +52,29 @@ export function findBrowser(preferred) {
 	return null;
 }
 
-function detached(command, args) {
-	const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: false });
+function detached(command, args, env = {}) {
+	const child = spawn(command, args, {
+		detached: true,
+		stdio: 'ignore',
+		windowsHide: false,
+		env: { ...process.env, ...env }
+	});
 	child.on('error', () => {});
 	child.unref();
 }
 
-export function openWindow(url, preferred = '') {
+/**
+ * Opens the Trailhead window. Takes `settings()`: `browser` picks the fallback
+ * browser, `windowMode` "browser" skips the app window, `windowEnv` is extra
+ * environment for it.
+ */
+export function openWindow(url, { browser: preferred = '', windowMode = 'app', windowEnv } = {}) {
+	if (windowMode !== 'browser' && existsSync(shellBinary)) {
+		// The app window itself makes sure only one copy is open (it focuses the
+		// existing window instead), so it's fine to start it on every click.
+		detached(shellBinary, [url], windowEnv);
+		return;
+	}
 	const browser = findBrowser(preferred);
 	if (browser) {
 		detached(browser, [`--app=${url}`]);

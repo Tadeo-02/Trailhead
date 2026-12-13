@@ -161,7 +161,7 @@ export async function runHost({ afterPid } = {}) {
 	}
 
 	const onClick = (id) => {
-		if (id === 'open') openWindow(config.url, config.browser);
+		if (id === 'open') openWindow(config.url, config);
 		else if (id === 'restart')
 			guarded(async () => {
 				status('Restarting…');

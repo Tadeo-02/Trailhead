@@ -30,3 +30,7 @@ vite.config.ts.timestamp-*
 
 # Test coverage
 /coverage
+
+# Tauri app window: Cargo's build output and files tauri-build generates
+/desktop/shell/target
+/desktop/shell/gen

@@ -84,11 +84,11 @@ This:
 
 1. Creates a data folder for your database, uploads, logs and backups: `~/.local/share/trailhead` on Linux, `%LOCALAPPDATA%\Trailhead` on Windows.
 2. Copies your current database (`local.db`) and `uploads/` there, and points `DATABASE_URL` and `UPLOADS_DIR` in `.env` at the new place, so `npm run dev`, `npm run db:push` and the MCP server all use the same data. The old files are left untouched; delete them when you're happy.
-3. Syncs the schema, builds the app and adds a **Trailhead** shortcut: `~/.local/share/applications/trailhead.desktop` on Linux, a Start Menu entry on Windows. Then it opens Trailhead.
+3. Syncs the schema, builds the app (and the [app window](#app-window), if Rust is installed) and adds a **Trailhead** shortcut: `~/.local/share/applications/trailhead.desktop` on Linux, a Start Menu entry on Windows. Then it opens Trailhead.
 
 How it runs:
 
-- **Clicking the shortcut** starts the server in the background if it isn't running yet, then opens Trailhead in its own window (Chromium, Chrome, Brave or Edge in app mode: no tabs or address bar). Set `TRAILHEAD_BROWSER` in `.env` to pick a browser.
+- **Clicking the shortcut** starts the server in the background if it isn't running yet, then opens Trailhead in its own [app window](#app-window). Clicking it again brings the open window forward. Without the app window built, it falls back to a browser in app mode (Chromium, Chrome, Brave or Edge, no tabs or address bar; set `TRAILHEAD_BROWSER` in `.env` to pick one), then to your default browser.
 - **Closing the window** leaves the server running, so reopening is instant. Idle, it uses about 130 MB of RAM in total and no CPU.
 - **The tray icon** (Waybar's tray on Omarchy, the notification area on Windows) has _Open Trailhead_ (or just left-click it), _Restart server_, _Update_, _Show logs_ and _Quit Trailhead_. Quit stops everything. On Linux the launcher entry also has _Restart_ and _Quit_ actions.
 - The server listens on `http://localhost:4280`, on your machine only. Set `TRAILHEAD_PORT` in `.env` to change it.
@@ -99,7 +99,7 @@ How it runs:
 npm run update
 ```
 
-or **Update** in the tray menu. It pulls `main` (the checkout must be on `main`), runs `npm install`, backs up the database to `backups/` in the data folder (the last 5 are kept), applies schema changes, rebuilds, refreshes the shortcut and restarts Trailhead if it was running. If a schema change could lose data, the tray's update stops and changes nothing: run `npm run update` in a terminal to confirm it. Details of a tray update are in the log (_Show logs_).
+or **Update** in the tray menu. It pulls `main` (the checkout must be on `main`), runs `npm install`, backs up the database to `backups/` in the data folder (the last 5 are kept), applies schema changes, rebuilds the app and the app window (a few seconds when the window's code didn't change), refreshes the shortcut and restarts Trailhead if it was running. If a schema change could lose data, the tray's update stops and changes nothing: run `npm run update` in a terminal to confirm it. Details of a tray update are in the log (_Show logs_).
 
 The shortcut runs the Node that ran the installer. If you switch Node installs (for example after removing an old version with mise), run `npm run update` or `npm run desktop:install` again.
 
@@ -112,7 +112,33 @@ The shortcut runs the Node that ran the installer. If you switch Node installs (
 | `npm run app stop`          | Stop it (same as Quit in the tray)                                     |
 | `npm run app restart`       | Restart it                                                             |
 | `npm run app status`        | Say whether it's running, and where the data folder is                 |
+| `npm run desktop:window`    | Build (or rebuild) the app window and show any build errors            |
 | `npm run desktop:uninstall` | Stop it and remove the shortcut; the data folder stays                 |
+
+### App window
+
+Trailhead's window is a small native program in [`desktop/shell`](desktop/shell/README.md), built with [Tauri](https://tauri.app). It shows the app in your system's own web engine (WebKitGTK on Linux, WebView2 on Windows), so it needs no browser: its own window, icon and taskbar entry, about 5 MB on disk. Links to other sites open in your default browser (Zen, Firefox...), downloads go to your Downloads folder, and it remembers its size and position.
+
+It's written in Rust, so building it needs the Rust toolchain once. `npm run desktop:install` and `npm run update` build it whenever Rust is installed, and skip it (keeping the browser fallback) when it isn't. After installing Rust, run `npm run desktop:window` once; the first build takes a few minutes.
+
+**Arch (Omarchy, CachyOS):**
+
+```sh
+sudo pacman -S --needed rustup webkit2gtk-4.1 base-devel openssl librsvg xdotool
+rustup default stable
+npm run desktop:window
+```
+
+**Windows:**
+
+1. Install the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) and tick **Desktop development with C++** (Rust uses its linker).
+2. Install Rust: `winget install --id Rustlang.Rustup`, then open a new PowerShell and run `rustup default stable-msvc`.
+3. WebView2 already comes with Windows 10 and 11, so there's nothing to install for it.
+4. Run `npm run desktop:window`.
+
+To go back to a browser window, set `TRAILHEAD_WINDOW=browser` in `.env`. If the window opens blank on Linux (some NVIDIA drivers), start it with `WEBKIT_DISABLE_DMABUF_RENDERER=1`; see [desktop/shell/README.md](desktop/shell/README.md#troubleshooting).
+
+### Tray
 
 On Arch, the tray needs a panel with a StatusNotifierItem tray, which Waybar has (the `tray` module, on by default in Omarchy). Without one, Trailhead runs the same, just without the icon.
 
@@ -156,6 +182,7 @@ GitHub Actions runs lint, type check, tests with coverage and the build on every
 ## Layout
 
 - `desktop/` — the desktop launcher: background host, tray icon, shortcut, `npm run update`
+- `desktop/shell/` — the Tauri app window (Rust), see its [README](desktop/shell/README.md)
 - `src/lib/server/db/` — Drizzle client and schema
 - `src/routes/` — pages and endpoints
 - `src/lib/` — shared code (`*.spec.ts` files are unit tests)

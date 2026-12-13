@@ -3,7 +3,8 @@
 //  2. Copy the existing database and uploads there (from the paths in .env).
 //  3. Point .env at the new place, so `npm run dev`, db:push and the MCP server
 //     all keep using the same data.
-//  4. Sync the schema, build, and add the app shortcut.
+//  4. Sync the schema, build (plus the Tauri app window when Rust is
+//     installed), and add the app shortcut.
 // Safe to run again: it never overwrites data that is already in the data folder.
 import {
 	copyFileSync,
@@ -25,7 +26,7 @@ import {
 	settings
 } from './config.js';
 import { installShortcut } from './shortcut.js';
-import { build, pushSchema, run, runInteractive } from './update.js';
+import { build, buildShell, pushSchema, run, runInteractive } from './update.js';
 
 const posix = (file) => file.replaceAll('\\', '/');
 
@@ -112,6 +113,7 @@ export async function install() {
 	}
 	console.log('\nBuilding…');
 	await build();
+	await buildShell();
 	console.log('');
 	installShortcut();
 	console.log('\nDone. Open Trailhead from your app launcher (or Start Menu) from now on.');

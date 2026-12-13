@@ -25,6 +25,15 @@ export const envFile = path.join(repoDir, '.env');
 export const buildEntry = path.join(repoDir, 'build', 'index.js');
 export const iconsDir = path.join(repoDir, 'desktop', 'icons');
 
+/** The Tauri app window (desktop/shell), once `cargo build --release` has made it. */
+export const shellDir = path.join(repoDir, 'desktop', 'shell');
+export const shellBinary = path.join(
+	shellDir,
+	'target',
+	'release',
+	isWindows ? 'trailhead.exe' : 'trailhead'
+);
+
 /** Variables from the checkout's .env, without touching process.env. */
 export function readDotEnv() {
 	if (!existsSync(envFile)) return {};
@@ -37,13 +46,20 @@ function fromRepo(value, fallback) {
 }
 
 export function settings() {
-	const env = { ...readDotEnv(), ...pick(process.env, ['TRAILHEAD_PORT', 'TRAILHEAD_BROWSER']) };
+	const env = {
+		...readDotEnv(),
+		...pick(process.env, ['TRAILHEAD_PORT', 'TRAILHEAD_BROWSER', 'TRAILHEAD_WINDOW'])
+	};
 	const port = Number(env.TRAILHEAD_PORT) || 4280;
 	const url = `http://localhost:${port}`;
 	return {
 		port,
 		url,
 		browser: env.TRAILHEAD_BROWSER || '',
+		// "browser" skips the Tauri window even when it is built.
+		windowMode: env.TRAILHEAD_WINDOW === 'browser' ? 'browser' : 'app',
+		// WEBKIT_* lines in .env (e.g. WEBKIT_DISABLE_DMABUF_RENDERER=1) reach the app window.
+		windowEnv: Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith('WEBKIT_'))),
 		database: fromRepo(env.DATABASE_URL, defaultDatabase),
 		uploads: fromRepo(env.UPLOADS_DIR, defaultUploads)
 	};

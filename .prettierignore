@@ -9,3 +9,7 @@ bun.lockb
 /static/
 /drizzle/
 /coverage
+
+# Tauri app window build output
+/desktop/shell/target
+/desktop/shell/gen

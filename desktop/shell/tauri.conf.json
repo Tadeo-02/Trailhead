@@ -1,0 +1,18 @@
+{
+	"$schema": "https://schema.tauri.app/config/2",
+	"productName": "Trailhead",
+	"identifier": "io.github.tadeo02.trailhead",
+	"build": {
+		"frontendDist": "offline"
+	},
+	"app": {
+		"windows": [],
+		"security": {
+			"csp": null
+		}
+	},
+	"bundle": {
+		"active": false,
+		"icon": ["../icons/trailhead-256.png", "../icons/trailhead.ico"]
+	}
+}

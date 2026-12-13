@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Trailhead</title>
+		<style>
+			body {
+				margin: 0;
+				display: grid;
+				place-items: center;
+				min-height: 100vh;
+				background: #0f181d;
+				color: #d6e2e8;
+				font:
+					16px/1.5 system-ui,
+					sans-serif;
+			}
+			main {
+				max-width: 28rem;
+				padding: 2rem;
+			}
+			code {
+				background: #16242b;
+				padding: 0.1em 0.35em;
+				border-radius: 4px;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Trailhead isn't running</h1>
+			<p>
+				This window couldn't reach the Trailhead server. This page switches over by itself once it
+				starts. Start it from your app launcher, or run <code>npm run app</code> in the Trailhead
+				folder.
+			</p>
+			<p id="status">Waiting for it to start…</p>
+		</main>
+		<script>
+			// The window passes Trailhead's address as ?url=. Check every couple of
+			// seconds and switch over as soon as the server answers.
+			const target = new URLSearchParams(location.search).get('url');
+			async function check() {
+				try {
+					// no-cors: we only care that something answered, not what.
+					await fetch(target, { mode: 'no-cors', cache: 'no-store' });
+					location.replace(target);
+				} catch {
+					setTimeout(check, 2000);
+				}
+			}
+			if (target) check();
+		</script>
+	</body>
+</html>
