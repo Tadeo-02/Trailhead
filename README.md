@@ -72,6 +72,22 @@ node build
 
 `BODY_SIZE_LIMIT` lets Docs & Files take uploads up to 100 MB (the server's default is 512 KB). Uploads are stored on disk in `UPLOADS_DIR` (default `./uploads`, git-ignored), one folder per project; back it up together with the database.
 
+## AI agents (MCP server)
+
+Trailhead includes a local [MCP](https://modelcontextprotocol.io) server, so coding agents such as Claude Code can list projects, read a project overview, pick up and move cards, check off to-dos, post messages and check-in answers, and keep docs current. It uses the same database as the app. Register it once with your agent, using the absolute path to your checkout:
+
+```sh
+# Arch Linux
+claude mcp add --scope user trailhead -- node ~/Projects/Trailhead/src/mcp/start.js
+```
+
+```powershell
+# Windows (PowerShell)
+claude mcp add --scope user trailhead -- node "$HOME\Projects\Trailhead\src\mcp\start.js"
+```
+
+See [AGENTS.md](AGENTS.md) for other MCP clients, the full list of tools, and how to link a code repository to its Trailhead project.
+
 ## Scripts
 
 | Command             | What it does                         |
@@ -84,6 +100,7 @@ node build
 | `npm test`          | Run unit tests once                  |
 | `npm run db:push`   | Sync the schema to the database      |
 | `npm run db:studio` | Browse the database                  |
+| `npm run mcp`       | Start the MCP server on stdio        |
 
 ## Layout
 
@@ -92,6 +109,7 @@ node build
 - `src/lib/` — shared code (`*.spec.ts` files are unit tests)
 - `src/lib/tools.ts` — the catalog of project tools (to-dos, message board, chat…)
 - `src/lib/server/project-store.ts` — project queries; `projects.ts` binds them to the app database
+- `src/mcp/` — the MCP server for AI agents (see `AGENTS.md`)
 
 ## Routes
 
