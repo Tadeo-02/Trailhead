@@ -1,4 +1,11 @@
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+	index,
+	integer,
+	primaryKey,
+	sqliteTable,
+	text,
+	uniqueIndex
+} from 'drizzle-orm/sqlite-core';
 
 // Every tool (to-dos, message board, chat, docs…) hangs off a project.
 export const project = sqliteTable('project', {
@@ -246,3 +253,55 @@ export const scheduleEntry = sqliteTable(
 );
 
 export type ScheduleEntry = typeof scheduleEntry.$inferSelect;
+
+// Automatic Check-ins: a question asked on a schedule, and one answer per day it was asked.
+export const checkinQuestion = sqliteTable(
+	'checkin_question',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		prompt: text('prompt').notNull(),
+		// See CADENCES in src/lib/checkins.ts.
+		cadence: text('cadence', { enum: ['daily', 'weekdays', 'weekly', 'biweekly'] })
+			.notNull()
+			.default('weekdays'),
+		// 0 = Sunday … 6 = Saturday, for weekly and biweekly.
+		weekday: integer('weekday').notNull().default(1),
+		// YYYY-MM-DD: first day it can be asked; biweekly counts from here.
+		startsOn: text('starts_on').notNull(),
+		paused: integer('paused', { mode: 'boolean' }).notNull().default(false),
+		position: integer('position').notNull().default(0),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('checkin_question_project_idx').on(t.projectId)]
+);
+
+export const checkinAnswer = sqliteTable(
+	'checkin_answer',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		questionId: text('question_id')
+			.notNull()
+			.references(() => checkinQuestion.id, { onDelete: 'cascade' }),
+		// YYYY-MM-DD: the day the question was asked, which this answers.
+		askedOn: text('asked_on').notNull(),
+		// Markdown source.
+		body: text('body').notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date()),
+		updatedAt: integer('updated_at', { mode: 'timestamp' })
+	},
+	(t) => [uniqueIndex('checkin_answer_question_day_idx').on(t.questionId, t.askedOn)]
+);
+
+export type CheckinQuestion = typeof checkinQuestion.$inferSelect;
+export type CheckinAnswer = typeof checkinAnswer.$inferSelect;

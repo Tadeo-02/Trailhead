@@ -1,4 +1,5 @@
 import { db } from '#lib/server/db/index.ts';
+import { getDueCheckins } from '#lib/server/checkins.ts';
 import { pinFromForm, projects } from '#lib/server/projects.ts';
 import { getUpcomingTodos } from '#lib/server/todos.ts';
 import { addDays, localIsoDate } from '#lib/todos.ts';
@@ -11,7 +12,8 @@ export const load: PageServerLoad = () => {
 		pinned: all.filter((p) => p.pinned),
 		others: all.filter((p) => !p.pinned),
 		today,
-		upcomingTodos: getUpcomingTodos(db, { until: addDays(today, 14) })
+		upcomingTodos: getUpcomingTodos(db, { until: addDays(today, 14) }),
+		dueCheckins: getDueCheckins(db, today)
 	};
 };
 
