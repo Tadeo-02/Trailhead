@@ -21,5 +21,10 @@ export function heyHref(target: HeyTarget): string {
 			});
 			return target.commentId ? `${href}#comment-${target.commentId}` : href;
 		}
+		case 'checkin':
+			return resolve('/projects/[id]/checkins/[questionId]', {
+				id: target.projectId,
+				questionId: target.questionId
+			});
 	}
 }

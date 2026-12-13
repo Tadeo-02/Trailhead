@@ -17,6 +17,7 @@ import {
 	todoList
 } from './db/schema';
 import type { Db } from './todos';
+import { getDueCheckins } from './checkins';
 import { DEFAULT_QUIET, excerpt, pausedUntil, type HeyItem, type QuietSettings } from '#lib/hey.ts';
 import { addDays, formatDue, localIsoDate } from '#lib/todos.ts';
 import { formatTime } from '#lib/schedule.ts';
@@ -156,13 +157,33 @@ export const commentProvider: HeyProvider = (db, { now, toolOn }) => {
 		);
 };
 
+/** Check-in questions still waiting for an answer. Each round (question + day) is new. */
+export const checkinProvider: HeyProvider = (db, { today }) =>
+	// getDueCheckins already skips projects with Check-ins switched off.
+	getDueCheckins(db, today).map(
+		(c) =>
+			({
+				key: `checkin:${c.questionId}:${c.dueOn}`,
+				kind: 'checkin',
+				title: c.prompt,
+				detail: c.dueOn === today ? 'Asked today' : `Waiting since ${formatDue(c.dueOn, today)}`,
+				projectId: c.projectId,
+				projectName: c.projectName,
+				at: localDate(c.dueOn, '09:00'),
+				target: { type: 'checkin', projectId: c.projectId, questionId: c.questionId }
+			}) satisfies HeyItem
+	);
+
 /**
- * Everything that feeds Hey!. Check-ins: once its tables land, add a provider
- * that returns a 'checkin' item for each question due today (key it by
- * question id + date so every round is new) and a matching target in
- * HeyTarget and hey-href.ts.
+ * Everything that feeds Hey!. A new tool adds a provider here, plus a target
+ * type in HeyTarget (src/lib/hey.ts) and its route in hey-href.ts.
  */
-export const heyProviders: HeyProvider[] = [todoProvider, scheduleProvider, commentProvider];
+export const heyProviders: HeyProvider[] = [
+	todoProvider,
+	scheduleProvider,
+	commentProvider,
+	checkinProvider
+];
 
 function toolChecker(db: Db): HeyContext['toolOn'] {
 	// A missing row means the tool is on (see project-store.ts).

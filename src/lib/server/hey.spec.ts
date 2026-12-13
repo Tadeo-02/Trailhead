@@ -10,6 +10,7 @@ import {
 	markUnread,
 	saveSettings
 } from './hey';
+import { createQuestion, saveAnswer } from './checkins';
 import { createList, createTodo, setTodoCompleted, updateTodo, type Db } from './todos';
 
 // Tuesday Dec 15 2026, noon local time.
@@ -129,7 +130,24 @@ describe('Hey! inbox', () => {
 		expect(getHey(db, now).unread).toBe(0);
 	});
 
-	it('takes extra providers, like Check-ins', () => {
+	it('asks unanswered check-ins until they are answered', () => {
+		const q = createQuestion(
+			db,
+			projectId,
+			{ prompt: 'What did you work on today?', cadence: 'daily', weekday: 1 },
+			'2026-12-15'
+		);
+		let items = getHey(db, now).items;
+		expect(items.map((i) => [i.kind, i.title, i.detail, i.key])).toEqual([
+			['checkin', 'What did you work on today?', 'Asked today', `checkin:${q.id}:2026-12-15`]
+		]);
+
+		saveAnswer(db, projectId, q.id, { askedOn: '2026-12-15', body: 'Hey! inbox' }, '2026-12-15');
+		items = getHey(db, now).items;
+		expect(items).toEqual([]);
+	});
+
+	it('takes extra providers', () => {
 		const hey = getHey(db, now, [
 			() => [
 				{
@@ -140,7 +158,7 @@ describe('Hey! inbox', () => {
 					projectId,
 					projectName: 'Website',
 					at: now,
-					target: { type: 'todo', projectId, todoId: 'x' }
+					target: { type: 'checkin', projectId, questionId: 'x' }
 				}
 			]
 		]);

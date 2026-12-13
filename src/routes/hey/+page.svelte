@@ -31,7 +31,7 @@
 <section class="hero">
 	<h1>Hey!</h1>
 	<p class="muted">
-		Everything that wants your attention: due to-dos, today's schedule and new comments.
+		Everything that wants your attention: due to-dos, today's schedule, new comments and check-ins.
 	</p>
 </section>
 

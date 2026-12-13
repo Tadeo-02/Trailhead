@@ -1,14 +1,15 @@
 // Pure helpers for the Hey! inbox, shared by server and client code.
 import { isTime } from './schedule.ts';
 
-/** What kind of thing a notification is about. Check-ins add 'checkin' once that tool lands. */
+/** What kind of thing a notification is about. */
 export type HeyKind = 'overdue' | 'due' | 'event' | 'milestone' | 'comment' | 'checkin';
 
 /** Where opening a notification takes the person. Each kind maps to a route in hey-href.ts. */
 export type HeyTarget =
 	| { type: 'todo'; projectId: string; todoId: string }
 	| { type: 'entry'; projectId: string; entryId: string }
-	| { type: 'message'; projectId: string; messageId: string; commentId?: string };
+	| { type: 'message'; projectId: string; messageId: string; commentId?: string }
+	| { type: 'checkin'; projectId: string; questionId: string };
 
 export interface HeyItem {
 	/** Stable id for read state. Include whatever should make the item new again (e.g. a due date). */
