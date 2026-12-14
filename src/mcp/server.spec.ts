@@ -9,6 +9,8 @@ import { createList, createTodo } from '#lib/server/todos.ts';
 import { createQuestion, setPaused } from '#lib/server/checkins.ts';
 import { createFile, createFolder, createLink } from '#lib/server/docs.ts';
 import { createCategory } from '#lib/server/messages.ts';
+import { linkRepo, syncHistory } from '#lib/server/history.ts';
+import type { GitHubClient } from '#lib/server/github.ts';
 import { createTrailheadServer } from './server.ts';
 
 const TODAY = '2026-12-14'; // a Monday
@@ -529,8 +531,91 @@ describe('Trailhead MCP server, reading in detail', () => {
 			'_No messages yet._',
 			'_Empty._',
 			'_No questions yet._',
+			'_No repository linked._',
 			'No dates set.'
 		])
 			expect(text).toContain(empty);
+	});
+});
+
+describe('Trailhead MCP server, version history', () => {
+	const github: GitHubClient = {
+		defaultBranch: () => Promise.resolve('main'),
+		mergedPulls: () =>
+			Promise.resolve([
+				{
+					number: 7,
+					title: 'feat(cards)!: new board',
+					body: 'Cards move by drag and drop.',
+					author: 'dev',
+					url: 'https://github.com/a/b/pull/7',
+					mergedAt: '2026-12-14T10:00:00Z',
+					mergeSha: null
+				}
+			]),
+		commits: () =>
+			Promise.resolve([
+				{
+					sha: 'abcdef123',
+					parents: [],
+					message: 'fix: typo',
+					author: 'dev',
+					url: 'https://github.com/a/b/commit/abcdef123',
+					committedAt: '2026-12-13T10:00:00Z'
+				}
+			]),
+		releases: () => Promise.resolve([])
+	};
+
+	it('explains when no repository is linked or the tool is off', async () => {
+		const { call } = await setup();
+		const none = await call('get_version_history', { project: 'Trailhead' });
+		expect(none.isError).toBe(true);
+		expect(none.text).toMatch(/doesn't follow a GitHub repository/);
+		expect((await call('get_version_history', { project: 'Website' })).isError).toBe(true);
+	});
+
+	it('reads the synced history and puts it in the overview', async () => {
+		const { call, db, app } = await setup();
+		linkRepo(db, app.id, 'a/b');
+		await syncHistory(db, app.id, github, new Date('2026-12-14T11:00:00Z'));
+
+		const history = (await call('get_version_history', { project: 'Trailhead' })).json();
+		expect(history).toMatchObject({
+			repo: 'a/b',
+			branch: 'main',
+			syncError: null,
+			periods: [
+				{
+					title: 'This week',
+					summary: '1 new thing and 1 fix',
+					sections: [
+						{
+							kind: 'New',
+							changes: [
+								{
+									title: 'New board',
+									area: 'Cards',
+									breaking: true,
+									details: 'Cards move by drag and drop.',
+									ref: '#7'
+								}
+							]
+						},
+						{ kind: 'Fixed', changes: [{ title: 'Typo', ref: 'abcdef1' }] }
+					]
+				}
+			]
+		});
+
+		const { text } = await call('get_project_overview', { project: 'Trailhead' });
+		expect(text).toContain('From a/b (synced 2026-12-14T11:00:00.000Z)');
+		expect(text).toContain('- This week: 1 new thing and 1 fix');
+		expect(text).toContain('  - New: New board');
+
+		linkRepo(db, app.id, 'c/d');
+		expect((await call('get_project_overview', { project: 'Trailhead' })).text).toContain(
+			'From c/d (not synced yet)'
+		);
 	});
 });

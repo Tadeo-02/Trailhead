@@ -70,7 +70,16 @@ describe('project store', () => {
 	it('keeps a custom tool order, leaving switched-off tools in their slots', () => {
 		const p = store.createProject({ name: 'Order', description: null });
 		const keys = () => store.getProject(p.id)!.tools.map((t) => t.key);
-		expect(keys()).toEqual(['todos', 'messages', 'chat', 'docs', 'schedule', 'checkins', 'cards']);
+		expect(keys()).toEqual([
+			'todos',
+			'messages',
+			'chat',
+			'docs',
+			'schedule',
+			'checkins',
+			'cards',
+			'history'
+		]);
 
 		store.setToolOrder(p.id, [
 			'cards',
@@ -79,15 +88,42 @@ describe('project store', () => {
 			'chat',
 			'docs',
 			'schedule',
-			'checkins'
+			'checkins',
+			'history'
 		]);
 		expect(keys()[0]).toBe('cards');
 
 		// Switch chat off; reordering the visible tools must not move it.
-		store.setTools(p.id, ['cards', 'todos', 'messages', 'docs', 'schedule', 'checkins']);
-		expect(keys()).toEqual(['cards', 'todos', 'messages', 'chat', 'docs', 'schedule', 'checkins']);
-		store.setToolOrder(p.id, ['schedule', 'cards', 'todos', 'messages', 'docs', 'checkins']);
-		expect(keys()).toEqual(['schedule', 'cards', 'todos', 'chat', 'messages', 'docs', 'checkins']);
+		store.setTools(p.id, ['cards', 'todos', 'messages', 'docs', 'schedule', 'checkins', 'history']);
+		expect(keys()).toEqual([
+			'cards',
+			'todos',
+			'messages',
+			'chat',
+			'docs',
+			'schedule',
+			'checkins',
+			'history'
+		]);
+		store.setToolOrder(p.id, [
+			'schedule',
+			'cards',
+			'todos',
+			'messages',
+			'docs',
+			'checkins',
+			'history'
+		]);
+		expect(keys()).toEqual([
+			'schedule',
+			'cards',
+			'todos',
+			'chat',
+			'messages',
+			'docs',
+			'checkins',
+			'history'
+		]);
 		expect(store.isToolEnabled(p.id, 'chat')).toBe(false);
 
 		// Toggling tools keeps the order.

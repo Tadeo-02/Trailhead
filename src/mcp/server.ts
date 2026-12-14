@@ -46,6 +46,7 @@ import {
 	saveAnswer
 } from '#lib/server/checkins.ts';
 import { addToHill, getHill, moveOnHill } from '#lib/server/hill.ts';
+import { getHistory } from '#lib/server/history.ts';
 import { createProjectStore } from '#lib/server/project-store.ts';
 import { parseCardForm } from '#lib/cards.ts';
 import { describeSchedule, latestAsked, parseAnswerForm } from '#lib/checkins.ts';
@@ -865,6 +866,63 @@ export function createTrailheadServer({
 				const saved = saveAnswer(db, p.id, questionId, input, now);
 				if (!saved.ok) throw new ToolError(`The question was not asked on ${day}.`);
 				return jsonResult({ ...saved.answer, prompt: question.prompt });
+			})
+	);
+
+	// ---- Version history ----
+
+	server.registerTool(
+		'get_version_history',
+		{
+			title: 'Get the version history',
+			description:
+				"What changed in the project's linked GitHub repository: merged pull requests and direct commits in plain words, grouped by release (or by week) and by kind (New, Fixed, Improved, Other changes, Behind the scenes). Read it to write release notes, a status update or a check-in answer. Shows what the app last synced; syncing happens in the app.",
+			inputSchema: z.object({
+				project: projectArg,
+				periods: z
+					.number()
+					.int()
+					.min(1)
+					.max(50)
+					.optional()
+					.describe('How many releases or weeks, newest first (default 3).')
+			}),
+			annotations: READ
+		},
+		({ project, periods }) =>
+			run(() => {
+				const p = findProject(db, project);
+				requireTool(p, 'history');
+				const history = getHistory(db, p.id, today());
+				if (!history.source)
+					throw new ToolError(
+						`"${p.name}" doesn't follow a GitHub repository yet; link one on its Version history page.`
+					);
+				return jsonResult({
+					repo: history.source.repo,
+					branch: history.source.defaultBranch,
+					syncedAt: history.source.syncedAt,
+					syncError: history.source.error,
+					periods: history.periods.slice(0, periods ?? 3).map((period) => ({
+						title: period.title,
+						kind: period.kind,
+						date: period.date,
+						url: period.url,
+						summary: period.headline,
+						sections: period.sections.map((section) => ({
+							kind: section.label,
+							changes: section.entries.map((e) => ({
+								title: e.title,
+								area: e.scope,
+								breaking: e.breaking,
+								details: e.summary,
+								ref: e.kind === 'pr' ? `#${e.number}` : e.sha,
+								url: e.url,
+								at: e.at
+							}))
+						}))
+					}))
+				});
 			})
 	);
 

@@ -129,3 +129,14 @@ today and milestones, `--accent` today's events and check-ins, `--tool`
 comments). The
 unread count sits in a `--tool` pill; while alerts are paused it turns into a
 muted "zz". Read items stay listed under "Seen" in `--muted`.
+
+## Version history
+
+`src/routes/projects/[id]/history/+page.svelte` reuses the timeline: one
+`--accent` dot per release (or week) with its title, a muted one-line
+headline ("3 new things and 1 fix"), then small `--tool` headings per kind
+(New, Fixed, Improved, Other changes). "Behind the scenes" (docs, tests, CI,
+chores) is folded in a `<details>` so it doesn't crowd the rest. An entry's
+area is a quiet `--border-soft` pill before its title; breaking changes get
+a `--danger` pill. The tool tile sketches a tag above a commit line with a
+merged branch.

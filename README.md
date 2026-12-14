@@ -72,6 +72,8 @@ node build
 
 `BODY_SIZE_LIMIT` lets Docs & Files take uploads up to 100 MB (the server's default is 512 KB). Uploads are stored on disk in `UPLOADS_DIR` (default `./uploads`, git-ignored), one folder per project; back it up together with the database.
 
+Version history reads a project's linked GitHub repository through the GitHub API. Public repositories need nothing more, within GitHub's limit of 60 requests an hour (a first sync takes a handful, later ones three or four). For private repositories, or more headroom, put a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read access to the repository's contents, pull requests and metadata in `.env` as `GITHUB_TOKEN`.
+
 ## Desktop app
 
 Once the dev setup above works, install Trailhead as an app so you can start it from your app launcher (Omarchy's menu, KDE's launcher) or the Start Menu, with no terminal:

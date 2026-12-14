@@ -104,6 +104,7 @@ project's settings answer with an error saying so.
 | `add_schedule_entry`   | New event or milestone                                                |
 | `list_checkins`        | Check-in questions, which are waiting, latest answers                 |
 | `answer_checkin`       | Answer a check-in (defaults to the day that is waiting)               |
+| `get_version_history`  | Merged PRs and commits in plain words, by release or week             |
 
 There are deliberately **no delete tools**: an agent can't lose work. Deleting,
 renaming projects and switching tools on or off stay in the app.

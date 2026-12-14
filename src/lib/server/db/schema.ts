@@ -393,3 +393,79 @@ export const heySettings = sqliteTable('hey_settings', {
 });
 
 export type HeySettings = typeof heySettings.$inferSelect;
+
+// --- Version history -------------------------------------------------------
+// A copy of a linked GitHub repository's merged pull requests, default-branch
+// commits and releases, synced on demand (src/lib/server/history.ts). The page
+// turns them into plain-language entries with src/lib/history.ts.
+
+/** The GitHub repository a project's history comes from, and how its last sync went. */
+export const historySource = sqliteTable('history_source', {
+	projectId: text('project_id')
+		.primaryKey()
+		.references(() => project.id, { onDelete: 'cascade' }),
+	// owner/name as typed or pasted, normalized.
+	repo: text('repo').notNull(),
+	// Filled by the first sync.
+	defaultBranch: text('default_branch'),
+	syncedAt: integer('synced_at', { mode: 'timestamp' }),
+	// The last sync's error for the person, or null when it worked.
+	error: text('error')
+});
+
+export const historyPull = sqliteTable(
+	'history_pull',
+	{
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		number: integer('number').notNull(),
+		title: text('title').notNull(),
+		body: text('body').notNull().default(''),
+		author: text('author'),
+		url: text('url').notNull(),
+		// ISO 8601, as GitHub sends it.
+		mergedAt: text('merged_at').notNull(),
+		mergeSha: text('merge_sha')
+	},
+	(t) => [primaryKey({ columns: [t.projectId, t.number] })]
+);
+
+export const historyCommit = sqliteTable(
+	'history_commit',
+	{
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		sha: text('sha').notNull(),
+		// Parent shas, space-separated: the first one is the branch's previous commit.
+		parents: text('parents').notNull().default(''),
+		message: text('message').notNull(),
+		author: text('author'),
+		url: text('url').notNull(),
+		committedAt: text('committed_at').notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.projectId, t.sha] }),
+		index('history_commit_date_idx').on(t.projectId, t.committedAt)
+	]
+);
+
+export const historyRelease = sqliteTable(
+	'history_release',
+	{
+		projectId: text('project_id')
+			.notNull()
+			.references(() => project.id, { onDelete: 'cascade' }),
+		tag: text('tag').notNull(),
+		name: text('name'),
+		url: text('url').notNull(),
+		publishedAt: text('published_at').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.projectId, t.tag] })]
+);
+
+export type HistorySource = typeof historySource.$inferSelect;
+export type HistoryPull = typeof historyPull.$inferSelect;
+export type HistoryCommit = typeof historyCommit.$inferSelect;
+export type HistoryRelease = typeof historyRelease.$inferSelect;

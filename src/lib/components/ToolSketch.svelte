@@ -104,6 +104,16 @@
 				/>
 				<path d={scribbleDown(36 + c * 25, 64, [40, 60, 70, 34, 50, 62][c])} />
 			{/each}
+		{:else if tool === 'history'}
+			<path d="M28 22 h52 l12 12 l-12 12 h-52 z" />
+			<path d={scribble(104, 34, 62, 6)} />
+			<path d="M44 46 v20 M44 82 v18 M44 116 v18 M44 150 v18" />
+			<path d="M51 139 Q68 137 71 130 M71 120 Q68 113 51 111" />
+			<circle cx="74" cy="125" r="6" />
+			{#each [0, 1, 2, 3] as i (i)}
+				<circle cx="44" cy={74 + i * 34} r="8" class={i === 0 ? 'fill' : ''} />
+				<path d={scribble(i === 1 || i === 2 ? 94 : 66, 74 + i * 34, [100, 70, 64, 88][i])} />
+			{/each}
 		{/if}
 	</g>
 </svg>

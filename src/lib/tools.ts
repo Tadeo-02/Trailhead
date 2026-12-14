@@ -10,7 +10,12 @@ export const TOOLS = [
 	{ key: 'docs', name: 'Docs & Files', blurb: 'Write docs, upload files and link external ones.' },
 	{ key: 'schedule', name: 'Schedule', blurb: 'Milestones, deadlines and events.' },
 	{ key: 'checkins', name: 'Check-ins', blurb: 'Recurring questions that collect status updates.' },
-	{ key: 'cards', name: 'Card Table', blurb: 'A kanban board with a "Not now" triage column.' }
+	{ key: 'cards', name: 'Card Table', blurb: 'A kanban board with a "Not now" triage column.' },
+	{
+		key: 'history',
+		name: 'Version history',
+		blurb: "The repo's pull requests and commits, in plain words."
+	}
 ] as const;
 
 export type ToolKey = (typeof TOOLS)[number]['key'];
