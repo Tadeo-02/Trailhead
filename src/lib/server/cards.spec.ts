@@ -10,13 +10,21 @@ import {
 	getBoard,
 	getCard,
 	moveCard,
+	placeColumn,
 	renameColumn,
 	shiftColumn,
 	updateCard,
 	type Db
 } from './cards';
 
-const blank = { notes: null, dueOn: null };
+const blank = {
+	notes: null,
+	dueOn: null,
+	storyId: null,
+	status: null,
+	sideNote: null,
+	criteria: null
+};
 
 describe('card table data layer', () => {
 	let db: Db;
@@ -49,6 +57,17 @@ describe('card table data layer', () => {
 		expect(names()).toEqual(['Triage', 'Review', 'Doing', 'Done', 'Not now']);
 		shiftColumn(db, projectId, a.id, 1); // already last custom column: no change
 		expect(names()).toEqual(['Triage', 'Review', 'Doing', 'Done', 'Not now']);
+
+		expect(placeColumn(db, projectId, a.id, 0)).toBe(true);
+		expect(names()).toEqual(['Triage', 'Doing', 'Review', 'Done', 'Not now']);
+		expect(placeColumn(db, projectId, a.id, 99)).toBe(true);
+		expect(names()).toEqual(['Triage', 'Review', 'Doing', 'Done', 'Not now']);
+		expect(placeColumn(db, projectId, column('Done').id, 0)).toBe(false);
+		shiftColumn(db, projectId, a.id, -1);
+		expect(names()).toEqual(['Triage', 'Doing', 'Review', 'Done', 'Not now']);
+		shiftColumn(db, projectId, a.id, -1); // already first: no change
+		expect(names()).toEqual(['Triage', 'Doing', 'Review', 'Done', 'Not now']);
+		expect(shiftColumn(db, projectId, column('Triage').id, 1)).toBe(false);
 
 		expect(renameColumn(db, projectId, a.id, { name: 'In progress' })).toBe(true);
 		expect(names()).toContain('In progress');
@@ -90,11 +109,24 @@ describe('card table data layer', () => {
 	it('edits and deletes cards', () => {
 		const triage = column('Triage');
 		const item = createCard(db, projectId, triage.id, { ...blank, title: 'Draft' })!;
-		updateCard(db, projectId, item.id, { title: 'Final', notes: 'Hi', dueOn: '2026-12-20' });
+		updateCard(db, projectId, item.id, {
+			...blank,
+			title: 'Final',
+			notes: 'Hi',
+			dueOn: '2026-12-20',
+			storyId: 'HU-01',
+			status: 'In review',
+			sideNote: 'Ask about tildes',
+			criteria: 'Six lives\nOne dash per letter'
+		});
 		expect(getCard(db, projectId, item.id)?.card).toMatchObject({
 			title: 'Final',
 			notes: 'Hi',
-			dueOn: '2026-12-20'
+			dueOn: '2026-12-20',
+			storyId: 'HU-01',
+			status: 'In review',
+			sideNote: 'Ask about tildes',
+			criteria: 'Six lives\nOne dash per letter'
 		});
 		expect(deleteCard(db, projectId, item.id)).toBe(true);
 		expect(getCard(db, projectId, item.id)).toBeUndefined();

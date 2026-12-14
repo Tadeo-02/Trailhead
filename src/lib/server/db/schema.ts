@@ -118,9 +118,16 @@ export const card = sqliteTable(
 			.notNull()
 			.references(() => cardColumn.id, { onDelete: 'cascade' }),
 		title: text('title').notNull(),
+		// The card's body: for a user story, the "As a…, I want…, so that…" text.
 		notes: text('notes'),
 		// Calendar date as YYYY-MM-DD, like todo.due_on.
 		dueOn: text('due_on'),
+		// Story map fields, all optional: a short id like "HU-01", a one-line status
+		// note, a side note, and acceptance criteria stored one per line (shown as AC-1, AC-2…).
+		storyId: text('story_id'),
+		status: text('status'),
+		sideNote: text('side_note'),
+		criteria: text('criteria'),
 		position: integer('position').notNull().default(0),
 		createdAt: integer('created_at', { mode: 'timestamp' })
 			.notNull()
