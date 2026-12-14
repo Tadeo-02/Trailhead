@@ -7,6 +7,7 @@ import { getFolderContents, getFolderTree } from '#lib/server/docs.ts';
 import { getDueTodos, getUpcomingEntries } from '#lib/server/schedule.ts';
 import { getQuestions } from '#lib/server/checkins.ts';
 import { getHill } from '#lib/server/hill.ts';
+import { getHistory } from '#lib/server/history.ts';
 import type { ProjectWithTools } from '#lib/server/project-store.ts';
 import { describeSchedule } from '#lib/checkins.ts';
 import { hillPhase, PHASE_LABEL } from '#lib/hill.ts';
@@ -134,6 +135,22 @@ export function projectOverview(db: Db, project: ProjectWithTools, today: string
 					? `waiting for an answer for ${q.dueOn}`
 					: `next ${q.nextOn}`;
 			out.push(`- "${q.prompt}" · ${describeSchedule(q)} · ${status}${id(q.id)}`);
+		}
+		out.push('');
+	}
+
+	if (on.has('history')) {
+		const { source, periods } = getHistory(db, project.id, today);
+		out.push('## Version history', '');
+		if (!source) out.push('_No repository linked._');
+		else {
+			const synced = source.syncedAt ? `synced ${source.syncedAt.toISOString()}` : 'not synced yet';
+			out.push(`From ${source.repo} (${synced}). More in get_version_history.`);
+			for (const period of periods.slice(0, 2)) {
+				out.push(`- ${period.title}: ${period.headline}`);
+				const news = period.sections.find((s) => s.category === 'new')?.entries ?? [];
+				for (const e of news.slice(0, 5)) out.push(`  - New: ${e.title}`);
+			}
 		}
 		out.push('');
 	}
