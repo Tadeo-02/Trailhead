@@ -126,24 +126,25 @@
 		<p class="hint muted">
 			Drag the tiles into the order you want, or use the arrows. It saves as you go.
 		</p>
-		<form
-			method="POST"
-			action="?arrange&/reorder"
-			bind:this={reorderForm}
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
-			hidden
-		>
-			{#each order as key (key)}<input type="hidden" name="order" value={key} />{/each}
-		</form>
 	{/if}
+	<!-- Tiles can be dragged in and out of arrange mode, so the save form is always here. -->
+	<form
+		method="POST"
+		action={arranging ? '?arrange&/reorder' : '?/reorder'}
+		bind:this={reorderForm}
+		use:enhance={() =>
+			({ update }) =>
+				update({ reset: false })}
+		hidden
+	>
+		{#each order as key (key)}<input type="hidden" name="order" value={key} />{/each}
+	</form>
 	<ul class="tools" class:arranging>
 		{#each shown as tool, i (tool.key)}
 			<li
 				animate:flip={{ duration: 150 }}
 				class:dragging={dragging === tool.key}
-				draggable={arranging}
+				draggable="true"
 				ondragstart={(e) => onDragStart(e, tool.key)}
 				ondragover={(e) => onDragOver(e, tool.key)}
 				ondrop={(e) => e.preventDefault()}
