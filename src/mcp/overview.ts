@@ -2,6 +2,7 @@
 import type { Db } from '#lib/server/todos.ts';
 import { getListsWithTodos } from '#lib/server/todos.ts';
 import { ensureBoard, getBoard } from '#lib/server/cards.ts';
+import { cardLabel, criteriaList } from '#lib/cards.ts';
 import { getMessages } from '#lib/server/messages.ts';
 import { getFolderContents, getFolderTree } from '#lib/server/docs.ts';
 import { getDueTodos, getUpcomingEntries } from '#lib/server/schedule.ts';
@@ -65,7 +66,12 @@ export function projectOverview(db: Db, project: ProjectWithTools, today: string
 			const parked = column.kind === 'done' || column.kind === 'not_now';
 			out.push(`### ${column.name}${id(column.id)} — ${column.cards.length} cards`);
 			const shown = parked ? column.cards.slice(-SHOWN_PARKED) : column.cards;
-			for (const c of shown) out.push(`- ${c.title}${due(c.dueOn)}${id(c.id)}`);
+			for (const c of shown) {
+				const status = c.status ? ` — ${c.status}` : '';
+				const ac = criteriaList(c.criteria).length;
+				const criteria = ac ? ` (${ac} AC)` : '';
+				out.push(`- ${cardLabel(c)}${status}${criteria}${due(c.dueOn)}${id(c.id)}`);
+			}
 			if (shown.length < column.cards.length)
 				out.push(`- …and ${column.cards.length - shown.length} more`);
 			out.push('');

@@ -66,6 +66,10 @@ The Card Table board breaks out of `.wrap` to the full window width and
 scrolls sideways, with its first column lined up with the page content.
 `body` clips horizontal overflow so only the board scrolls.
 
+Story cards show their story id in small bold `--tool` text above the title,
+a side note with a 2px `--pin` left rule, and a `--success` outlined pill for
+the status note next to the "n AC" count and the due date.
+
 ## Illustrations
 
 `src/lib/components/ToolSketch.svelte` draws each tool in a 200×200 box

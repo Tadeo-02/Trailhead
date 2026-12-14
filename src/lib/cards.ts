@@ -25,6 +25,41 @@ export interface CardInput {
 	title: string;
 	notes: string | null;
 	dueOn: string | null;
+	/** Short story id such as "HU-01". */
+	storyId: string | null;
+	/** One-line status note, e.g. "Done in v0.2" or "Blocked on word list". */
+	status: string | null;
+	sideNote: string | null;
+	/** Acceptance criteria, one per line, without their "AC-n:" labels. */
+	criteria: string | null;
+}
+
+const AC_LABEL = /^(?:[-*•]\s*)?(?:\[[ xX]\]\s*)?(?:AC[-\s]?\d+\s*[:.)-]\s*)?/i;
+
+/**
+ * Acceptance criteria as a list: one per non-blank line, with bullets and any
+ * "AC-3:" label taken off, since the app numbers them itself.
+ */
+export function criteriaList(text: string | null | undefined): string[] {
+	if (!text) return [];
+	return text
+		.split(/\r?\n/)
+		.map((line) => line.trim().replace(AC_LABEL, '').trim())
+		.filter((line) => line !== '');
+}
+
+/** Store a list of criteria as text, one per line (null when empty). */
+export function criteriaText(list: readonly string[] | null | undefined): string | null {
+	const clean = criteriaList((list ?? []).join('\n'));
+	return clean.length === 0 ? null : clean.join('\n');
+}
+
+/** The label of the nth criterion, counted from 0: "AC-1", "AC-2"… */
+export const criterionLabel = (index: number) => `AC-${index + 1}`;
+
+/** "HU-01 · Iniciar partida", or just the title for a card without a story id. */
+export function cardLabel(card: { title: string; storyId: string | null }): string {
+	return card.storyId ? `${card.storyId} · ${card.title}` : card.title;
 }
 
 export interface ColumnInput {
@@ -43,14 +78,23 @@ export function parseCardForm(form: FormData): ParseResult<CardInput> {
 	const title = optionalText(form, 'title');
 	const notes = optionalText(form, 'notes');
 	const dueOn = optionalText(form, 'dueOn');
+	const storyId = optionalText(form, 'storyId');
+	const status = optionalText(form, 'status');
+	const sideNote = optionalText(form, 'sideNote');
+	const criteria = criteriaText([optionalText(form, 'criteria') ?? '']);
 
 	const errors: Partial<Record<keyof CardInput, string>> = {};
 	if (!title) errors.title = 'Give the card a title.';
 	else if (title.length > 500) errors.title = 'Keep the title under 500 characters.';
 	if (dueOn && !isIsoDate(dueOn)) errors.dueOn = 'Use a valid date.';
+	if (storyId && storyId.length > 20) errors.storyId = 'Keep the story id under 20 characters.';
+	if (status && status.length > 200) errors.status = 'Keep the status under 200 characters.';
 
 	if (Object.keys(errors).length > 0) return { ok: false, errors };
-	return { ok: true, data: { title: title!, notes, dueOn } };
+	return {
+		ok: true,
+		data: { title: title!, notes, dueOn, storyId, status, sideNote, criteria }
+	};
 }
 
 /** Read and validate a column name from a submitted form. */

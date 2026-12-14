@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { moveId, parseCardForm, parseColumnForm, sortColumns } from './cards';
+import {
+	cardLabel,
+	criteriaList,
+	criteriaText,
+	criterionLabel,
+	moveId,
+	parseCardForm,
+	parseColumnForm,
+	sortColumns
+} from './cards';
 
 function form(values: Record<string, string>) {
 	const data = new FormData();
@@ -34,7 +43,43 @@ describe('card helpers', () => {
 	it('validates card and column forms', () => {
 		expect(parseCardForm(form({ title: '  Ship  ', dueOn: '2026-12-20' }))).toEqual({
 			ok: true,
-			data: { title: 'Ship', notes: null, dueOn: '2026-12-20' }
+			data: {
+				title: 'Ship',
+				notes: null,
+				dueOn: '2026-12-20',
+				storyId: null,
+				status: null,
+				sideNote: null,
+				criteria: null
+			}
+		});
+		expect(
+			parseCardForm(
+				form({
+					title: 'Iniciar partida',
+					storyId: ' HU-01 ',
+					status: 'Listo',
+					sideNote: 'Ver Notes.md',
+					criteria: 'AC-1: se ve un guion por letra\n\n- AC-2: se ven 6 vidas\n'
+				})
+			)
+		).toMatchObject({
+			ok: true,
+			data: {
+				storyId: 'HU-01',
+				status: 'Listo',
+				sideNote: 'Ver Notes.md',
+				criteria: 'se ve un guion por letra\nse ven 6 vidas'
+			}
+		});
+		expect(
+			parseCardForm(form({ title: 'x', storyId: 'H'.repeat(21), status: 's'.repeat(201) }))
+		).toEqual({
+			ok: false,
+			errors: {
+				storyId: 'Keep the story id under 20 characters.',
+				status: 'Keep the status under 200 characters.'
+			}
 		});
 		expect(parseCardForm(form({ title: '', dueOn: '2026-02-30' }))).toEqual({
 			ok: false,
@@ -42,5 +87,22 @@ describe('card helpers', () => {
 		});
 		expect(parseColumnForm(form({ name: ' ' })).ok).toBe(false);
 		expect(parseColumnForm(form({ name: 'Doing' }))).toEqual({ ok: true, data: { name: 'Doing' } });
+	});
+
+	it('keeps acceptance criteria as a numbered list', () => {
+		expect(criteriaList(null)).toEqual([]);
+		expect(criteriaList('* [x] AC 3) one\r\n  \n• two\nAC-10. three')).toEqual([
+			'one',
+			'two',
+			'three'
+		]);
+		expect(criteriaText(['AC-1: a', ' ', 'b'])).toBe('a\nb');
+		expect(criteriaText([])).toBeNull();
+		expect(criteriaText(null)).toBeNull();
+		expect(criterionLabel(0)).toBe('AC-1');
+		expect(cardLabel({ title: 'Iniciar partida', storyId: 'HU-01' })).toBe(
+			'HU-01 · Iniciar partida'
+		);
+		expect(cardLabel({ title: 'Fix login', storyId: null })).toBe('Fix login');
 	});
 });

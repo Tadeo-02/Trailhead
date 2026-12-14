@@ -16,10 +16,13 @@ import {
 } from '#lib/server/todos.ts';
 import {
 	createCard,
+	createColumn,
 	ensureBoard,
 	getBoard,
 	getCard,
 	moveCard,
+	placeColumn,
+	renameColumn,
 	updateCard
 } from '#lib/server/cards.ts';
 import {
@@ -48,7 +51,8 @@ import {
 import { addToHill, getHill, moveOnHill } from '#lib/server/hill.ts';
 import { getHistory } from '#lib/server/history.ts';
 import { createProjectStore } from '#lib/server/project-store.ts';
-import { parseCardForm } from '#lib/cards.ts';
+import { criteriaList, criteriaText, parseCardForm, parseColumnForm } from '#lib/cards.ts';
+import type { Card } from '#lib/server/db/schema.ts';
 import { describeSchedule, latestAsked, parseAnswerForm } from '#lib/checkins.ts';
 import { parseDocForm } from '#lib/docs.ts';
 import { parseCommentForm, parseMessageForm } from '#lib/messages.ts';
@@ -100,6 +104,31 @@ const dateArg = z.string().describe('Date as YYYY-MM-DD.');
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 
+/** A card as agents see it: acceptance criteria as a list, in order (AC-1 first). */
+function cardView(c: Card) {
+	return {
+		id: c.id,
+		storyId: c.storyId,
+		title: c.title,
+		notes: c.notes,
+		acceptanceCriteria: criteriaList(c.criteria),
+		status: c.status,
+		sideNote: c.sideNote,
+		dueOn: c.dueOn
+	};
+}
+
+const storyFields = {
+	storyId: z.string().describe('Short story id shown before the title, e.g. "HU-01".'),
+	acceptanceCriteria: z
+		.array(z.string())
+		.describe(
+			'Acceptance criteria in order, without labels: the app shows them as AC-1, AC-2… Replaces the whole list.'
+		),
+	status: z.string().describe('A short status note shown on the card, e.g. "Done in v0.2".'),
+	sideNote: z.string().describe('A side note: a caveat, a link, a question to settle later.')
+};
+
 /** A to-do as agents see it. */
 function todoView(t: {
 	id: string;
@@ -148,6 +177,26 @@ export function createTrailheadServer({
 			(c) => c.id,
 			(c) => [c.name, c.kind === 'not_now' ? 'not now' : c.kind]
 		);
+	}
+
+	/** A card by id or by its story id ("HU-01"). */
+	function cardOf(project: { id: string; name: string }, ref: string) {
+		const cards = getBoard(db, project.id).flatMap((c) => c.cards);
+		const names = (c: Card) => (c.storyId ? [c.storyId] : []);
+		const wanted = ref.trim().toLowerCase();
+		const known = cards.some(
+			(c) => c.id === ref || names(c).some((n) => n.toLowerCase().includes(wanted))
+		);
+		// Without a match, don't list every card as an option: point at get_card_table instead.
+		if (!known)
+			throw new ToolError(
+				`No card ${ref} in "${project.name}". Use a card id or story id from get_card_table.`
+			);
+		return getCard(db, project.id, pick(cards, ref, 'card', (c) => c.id, names).id)!;
+	}
+
+	function columnView(c: { id: string; name: string; kind: string }) {
+		return { id: c.id, name: c.name, kind: c.kind };
 	}
 
 	// ---- Projects ----
@@ -384,7 +433,7 @@ export function createTrailheadServer({
 		{
 			title: 'Get the card table',
 			description:
-				"A project's kanban board: every column left to right (Triage, the person's own columns, Done, Not now) with its cards, notes included.",
+				"A project's card table: every column left to right (Triage, the person's own columns, Done, Not now) with its cards. Cards carry their notes, and story map fields when set: story id, acceptance criteria, status and side note.",
 			inputSchema: z.object({ project: projectArg }),
 			annotations: READ
 		},
@@ -394,13 +443,71 @@ export function createTrailheadServer({
 				requireTool(p, 'cards');
 				ensureBoard(db, p.id);
 				return jsonResult(
-					getBoard(db, p.id).map((c) => ({
-						id: c.id,
-						name: c.name,
-						kind: c.kind,
-						cards: c.cards.map(({ id, title, notes, dueOn }) => ({ id, title, notes, dueOn }))
-					}))
+					getBoard(db, p.id).map((c) => ({ ...columnView(c), cards: c.cards.map(cardView) }))
 				);
+			})
+	);
+
+	server.registerTool(
+		'add_column',
+		{
+			title: 'Add a column',
+			description:
+				'Add one of the person\'s own columns to the card table, e.g. "In progress", or an activity of a story map ("Sign up", "Play", "Finish"). It goes last among them, just before Done, unless a position is given.',
+			inputSchema: z.object({
+				project: projectArg,
+				name: z.string(),
+				position: z
+					.number()
+					.int()
+					.min(0)
+					.optional()
+					.describe("0-based place among the person's own columns; leave out for last.")
+			}),
+			annotations: WRITE
+		},
+		({ project, name, position }) =>
+			run(() => {
+				const p = findProject(db, project);
+				requireTool(p, 'cards');
+				ensureBoard(db, p.id);
+				const input = valid(parseColumnForm(formOf({ name })));
+				const created = createColumn(db, p.id, input);
+				if (position !== undefined) placeColumn(db, p.id, created.id, position);
+				return jsonResult(getBoard(db, p.id).map(columnView));
+			})
+	);
+
+	server.registerTool(
+		'update_column',
+		{
+			title: 'Rename or move a column',
+			description:
+				"Rename a column (built-in ones too), or move one of the person's own columns to another place. Triage, Done and Not now always stay where they are. Returns every column in order.",
+			inputSchema: z.object({
+				project: projectArg,
+				column: z.string().describe('Column id or name, or triage / done / not now.'),
+				name: z.string().optional().describe('New name.'),
+				position: z
+					.number()
+					.int()
+					.min(0)
+					.optional()
+					.describe("New 0-based place among the person's own columns.")
+			}),
+			annotations: { ...WRITE, idempotentHint: true }
+		},
+		({ project, column, name, position }) =>
+			run(() => {
+				const p = findProject(db, project);
+				requireTool(p, 'cards');
+				const col = columnOf(p.id, column);
+				if (position !== undefined && col.kind !== 'custom')
+					throw new ToolError(`"${col.name}" is built in and keeps its place; only rename it.`);
+				if (name !== undefined)
+					renameColumn(db, p.id, col.id, valid(parseColumnForm(formOf({ name }))));
+				if (position !== undefined) placeColumn(db, p.id, col.id, position);
+				return jsonResult(getBoard(db, p.id).map(columnView));
 			})
 	);
 
@@ -409,27 +516,46 @@ export function createTrailheadServer({
 		{
 			title: 'Add a card',
 			description:
-				'Add a card (a bug, feature or task) to the bottom of a column. It goes to Triage unless a column is given.',
+				'Add a card to the bottom of a column (Triage unless a column is given): a bug, feature or task, or a user story of a story map, with its story id, the "As a…, I want…, so that…" text in notes, acceptance criteria, a status note and a side note.',
 			inputSchema: z.object({
 				project: projectArg,
 				title: z.string(),
-				notes: z.string().optional().describe('Details, in plain text or Markdown.'),
+				notes: z
+					.string()
+					.optional()
+					.describe('Details, or the user story text, in plain text or Markdown.'),
 				dueOn: dateArg.optional(),
 				column: z
 					.string()
 					.optional()
-					.describe('Column id or name, or triage / done / not now. Defaults to Triage.')
+					.describe('Column id or name, or triage / done / not now. Defaults to Triage.'),
+				storyId: storyFields.storyId.optional(),
+				acceptanceCriteria: storyFields.acceptanceCriteria.optional(),
+				status: storyFields.status.optional(),
+				sideNote: storyFields.sideNote.optional()
 			}),
 			annotations: WRITE
 		},
-		({ project, title, notes, dueOn, column }) =>
+		({ project, title, notes, dueOn, column, storyId, acceptanceCriteria, status, sideNote }) =>
 			run(() => {
 				const p = findProject(db, project);
 				requireTool(p, 'cards');
 				const col = columnOf(p.id, column ?? 'triage');
-				const input = valid(parseCardForm(formOf({ title, notes, dueOn })));
+				const input = valid(
+					parseCardForm(
+						formOf({
+							title,
+							notes,
+							dueOn,
+							storyId,
+							status,
+							sideNote,
+							criteria: criteriaText(acceptanceCriteria)
+						})
+					)
+				);
 				const created = createCard(db, p.id, col.id, input)!;
-				return jsonResult({ ...created, column: col.name });
+				return jsonResult({ ...cardView(created), column: col.name });
 			})
 	);
 
@@ -438,35 +564,44 @@ export function createTrailheadServer({
 		{
 			title: 'Update a card',
 			description:
-				"Change a card's title, notes or due date. Fields left out stay as they are; pass null to clear notes or the due date.",
+				"Change a card's title, notes, due date or story map fields. Fields left out stay as they are; pass null to clear one.",
 			inputSchema: z.object({
 				project: projectArg,
-				cardId: z.string(),
+				cardId: z.string().describe('Card id, or its story id such as "HU-01".'),
 				title: z.string().optional(),
 				notes: z.string().nullable().optional(),
-				dueOn: dateArg.nullable().optional()
+				dueOn: dateArg.nullable().optional(),
+				storyId: storyFields.storyId.nullable().optional(),
+				acceptanceCriteria: storyFields.acceptanceCriteria.nullable().optional(),
+				status: storyFields.status.nullable().optional(),
+				sideNote: storyFields.sideNote.nullable().optional()
 			}),
 			annotations: { ...WRITE, idempotentHint: true }
 		},
-		({ project, cardId, title, notes, dueOn }) =>
+		({ project, cardId, title, acceptanceCriteria, ...fields }) =>
 			run(() => {
 				const p = findProject(db, project);
 				requireTool(p, 'cards');
-				const found = getCard(db, p.id, cardId);
-				if (!found) throw new ToolError(`No card ${cardId} in "${p.name}".`);
-				const c = found.card;
+				const c = cardOf(p, cardId).card;
+				const keep = <K extends 'notes' | 'dueOn' | 'storyId' | 'status' | 'sideNote'>(key: K) =>
+					fields[key] === undefined ? c[key] : fields[key];
 				const input = valid(
 					parseCardForm(
 						formOf({
 							title: title ?? c.title,
-							notes: notes === undefined ? c.notes : notes,
-							dueOn: dueOn === undefined ? c.dueOn : dueOn
+							notes: keep('notes'),
+							dueOn: keep('dueOn'),
+							storyId: keep('storyId'),
+							status: keep('status'),
+							sideNote: keep('sideNote'),
+							criteria:
+								acceptanceCriteria === undefined ? c.criteria : criteriaText(acceptanceCriteria)
 						})
 					)
 				);
-				updateCard(db, p.id, cardId, input);
-				const after = getCard(db, p.id, cardId)!;
-				return jsonResult({ ...after.card, column: after.column.name });
+				updateCard(db, p.id, c.id, input);
+				const after = getCard(db, p.id, c.id)!;
+				return jsonResult({ ...cardView(after.card), column: after.column.name });
 			})
 	);
 
@@ -475,10 +610,10 @@ export function createTrailheadServer({
 		{
 			title: 'Move a card',
 			description:
-				'Move a card to another column (or within its column), e.g. into an "In progress" column when starting work and to Done when finished.',
+				'Move a card to another column (or within its column), e.g. into an "In progress" column when starting work and to Done when finished, or to reorder stories by priority under an activity.',
 			inputSchema: z.object({
 				project: projectArg,
-				cardId: z.string(),
+				cardId: z.string().describe('Card id, or its story id such as "HU-01".'),
 				column: z.string().describe('Column id or name, or triage / done / not now.'),
 				position: z
 					.number()
@@ -494,10 +629,10 @@ export function createTrailheadServer({
 				const p = findProject(db, project);
 				requireTool(p, 'cards');
 				const col = columnOf(p.id, column);
-				if (!moveCard(db, p.id, cardId, col.id, position ?? Number.MAX_SAFE_INTEGER))
-					throw new ToolError(`No card ${cardId} in "${p.name}".`);
-				const after = getCard(db, p.id, cardId)!;
-				return jsonResult({ ...after.card, column: after.column.name });
+				const { card } = cardOf(p, cardId);
+				moveCard(db, p.id, card.id, col.id, position ?? Number.MAX_SAFE_INTEGER);
+				const after = getCard(db, p.id, card.id)!;
+				return jsonResult({ ...cardView(after.card), column: after.column.name });
 			})
 	);
 

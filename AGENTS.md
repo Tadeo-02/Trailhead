@@ -88,9 +88,11 @@ project's settings answer with an error saying so.
 | `update_todo`          | Change title, notes or due date (`null` clears)                       |
 | `complete_todo`        | Check off or reopen a to-do                                           |
 | `move_on_hill`         | Set a list's hill chart position (0–50 figuring out, 50–100 doing it) |
-| `get_card_table`       | Kanban columns with their cards                                       |
+| `get_card_table`       | Kanban columns with their cards and story fields                      |
+| `add_column`           | New column of your own (a workflow step or a story map activity)      |
+| `update_column`        | Rename a column, or move one of your own columns                      |
 | `add_card`             | New card, in Triage unless a column is named                          |
-| `update_card`          | Change title, notes or due date                                       |
+| `update_card`          | Change title, notes, due date or story fields (`null` clears)         |
 | `move_card`            | Move a card to a column, e.g. "In progress" or "done"                 |
 | `list_messages`        | Message board posts and categories                                    |
 | `read_message`         | A post with its comments                                              |
@@ -108,6 +110,24 @@ project's settings answer with an error saying so.
 
 There are deliberately **no delete tools**: an agent can't lose work. Deleting,
 renaming projects and switching tools on or off stay in the app.
+
+### Story maps on the Card Table
+
+The Card Table can hold an agile story map instead of a to-do flow: one column
+per activity (e.g. "Sign up", "Configure", "Play", "Finish", made with
+`add_column`) and one card per user story under it, ordered by priority with
+`move_card`. A story card has:
+
+- `storyId`, a short id shown before the title (`HU-01 · Start a game`); cards
+  can be found by it, so `update_card` and `move_card` accept `"HU-01"`.
+- `notes` with the story itself: "As a player, I want…, so that…".
+- `acceptanceCriteria`, a list in order without labels; the app numbers them
+  AC-1, AC-2…
+- `status`, a short note on where the story stands, and `sideNote` for a
+  caveat, a link or a question for later.
+
+Stories are not ticked off: keep them in their activity column and update the
+status note instead.
 
 ### Working agreement for agents
 

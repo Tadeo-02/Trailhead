@@ -94,14 +94,25 @@ export function shiftColumn(
 	columnId: string,
 	direction: -1 | 1
 ): boolean {
-	const custom = columnsOf(db, projectId).filter((c) => c.kind === 'custom');
-	const from = custom.findIndex((c) => c.id === columnId);
+	const from = columnsOf(db, projectId)
+		.filter((c) => c.kind === 'custom')
+		.findIndex((c) => c.id === columnId);
 	if (from === -1) return false;
-	const to = from + direction;
-	if (to < 0 || to >= custom.length) return true;
-	[custom[from], custom[to]] = [custom[to], custom[from]];
+	return placeColumn(db, projectId, columnId, Math.max(0, from + direction));
+}
+
+/**
+ * Put a custom column at a 0-based place among the custom columns (past the end means
+ * last, just before Done). Built-in columns keep their places, so they can't be moved.
+ */
+export function placeColumn(db: Db, projectId: string, columnId: string, index: number): boolean {
+	const custom = columnsOf(db, projectId).filter((c) => c.kind === 'custom');
+	const column = custom.find((c) => c.id === columnId);
+	if (!column) return false;
+	const order = custom.filter((c) => c !== column);
+	order.splice(Math.max(0, Math.min(index, order.length)), 0, column);
 	db.transaction((tx) => {
-		custom.forEach((c, position) =>
+		order.forEach((c, position) =>
 			tx.update(cardColumn).set({ position }).where(eq(cardColumn.id, c.id)).run()
 		);
 	});

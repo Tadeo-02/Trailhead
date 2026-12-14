@@ -41,6 +41,8 @@ describe('Trailhead MCP server', () => {
 		const names = tools.map((t) => t.name);
 		expect(names).toContain('get_project_overview');
 		expect(names).toContain('move_card');
+		expect(names).toContain('add_column');
+		expect(names).toContain('update_column');
 		expect(names.some((n) => n.startsWith('delete'))).toBe(false);
 	});
 
@@ -310,6 +312,112 @@ describe('Trailhead MCP server, reading in detail', () => {
 		}[];
 		expect(board.map((c) => c.kind)).toEqual(['triage', 'done', 'not_now']);
 		expect(board[2].cards.map((c) => c.title)).toEqual(['Search']);
+	});
+
+	it('builds a story map: activity columns and user story cards', async () => {
+		const { call } = await setup();
+		type Col = { name: string; kind: string };
+		await call('add_column', { project: 'Trailhead', name: 'Jugar' });
+		await call('add_column', { project: 'Trailhead', name: 'Finalizar' });
+		await call('add_column', { project: 'Trailhead', name: 'Ingresar', position: 0 });
+		const cols = (
+			await call('add_column', { project: 'Trailhead', name: 'Configurar', position: 1 })
+		).json() as Col[];
+		expect(cols.map((c) => c.name)).toEqual([
+			'Triage',
+			'Ingresar',
+			'Configurar',
+			'Jugar',
+			'Finalizar',
+			'Done',
+			'Not now'
+		]);
+
+		const moved = (
+			await call('update_column', {
+				project: 'Trailhead',
+				column: 'finalizar',
+				position: 0,
+				name: 'Terminar'
+			})
+		).json() as Col[];
+		expect(moved.map((c) => c.name).slice(1, 5)).toEqual([
+			'Terminar',
+			'Ingresar',
+			'Configurar',
+			'Jugar'
+		]);
+		const renamed = (
+			await call('update_column', { project: 'Trailhead', column: 'triage', name: 'Ideas' })
+		).json() as Col[];
+		expect(renamed[0]).toMatchObject({ name: 'Ideas', kind: 'triage' });
+		const builtIn = await call('update_column', {
+			project: 'Trailhead',
+			column: 'done',
+			position: 0
+		});
+		expect(builtIn.isError).toBe(true);
+		expect(builtIn.text).toContain('keeps its place');
+		const badName = await call('add_column', { project: 'Trailhead', name: ' ' });
+		expect(badName.isError).toBe(true);
+
+		const story = (
+			await call('add_card', {
+				project: 'Trailhead',
+				column: 'Jugar',
+				storyId: 'HU-01',
+				title: 'Iniciar partida',
+				notes: 'Como jugador, quiero iniciar una partida, para jugar al ahorcado.',
+				acceptanceCriteria: ['AC-1: se ve un guion bajo por cada letra', 'se ven 6 vidas'],
+				status: 'Hecho',
+				sideNote: 'Ver Notes.md'
+			})
+		).json() as Record<string, unknown>;
+		expect(story).toMatchObject({
+			storyId: 'HU-01',
+			column: 'Jugar',
+			acceptanceCriteria: ['se ve un guion bajo por cada letra', 'se ven 6 vidas'],
+			status: 'Hecho',
+			sideNote: 'Ver Notes.md'
+		});
+
+		const updated = (
+			await call('update_card', {
+				project: 'Trailhead',
+				cardId: 'hu-01',
+				acceptanceCriteria: ['se ven 6 vidas'],
+				status: null
+			})
+		).json() as Record<string, unknown>;
+		expect(updated).toMatchObject({
+			title: 'Iniciar partida',
+			acceptanceCriteria: ['se ven 6 vidas'],
+			status: null,
+			sideNote: 'Ver Notes.md'
+		});
+		const cleared = (
+			await call('update_card', { project: 'Trailhead', cardId: 'HU-01', acceptanceCriteria: null })
+		).json() as Record<string, unknown>;
+		expect(cleared.acceptanceCriteria).toEqual([]);
+
+		const after = (
+			await call('move_card', { project: 'Trailhead', cardId: 'HU-01', column: 'Terminar' })
+		).json() as { column: string };
+		expect(after.column).toBe('Terminar');
+
+		await call('update_card', {
+			project: 'Trailhead',
+			cardId: 'HU-01',
+			acceptanceCriteria: ['a', 'b'],
+			status: 'WIP'
+		});
+		const overview = (await call('get_project_overview', { project: 'Trailhead' })).text;
+		expect(overview).toContain('- HU-01 · Iniciar partida — WIP (2 AC)');
+		const board = (await call('get_card_table', { project: 'Trailhead' })).json() as {
+			name: string;
+			cards: { storyId: string }[];
+		}[];
+		expect(board.find((c) => c.name === 'Terminar')!.cards[0].storyId).toBe('HU-01');
 	});
 
 	it('lists messages, filtered by category', async () => {
