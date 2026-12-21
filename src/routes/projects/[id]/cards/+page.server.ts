@@ -4,45 +4,15 @@ import {
 	createCard,
 	createColumn,
 	deleteColumn,
-	ensureBoard,
-	getBoard,
-	moveCard,
-	projectLabels,
 	renameColumn,
 	shiftColumn
 } from '#lib/server/cards.ts';
+import { boardPage, moveCardAction } from '#lib/server/card-actions.ts';
 import { formText } from '#lib/server/projects.ts';
-import { fullIndex, labelKey, parseCardForm, parseColumnForm } from '#lib/cards.ts';
+import { parseCardForm, parseColumnForm } from '#lib/cards.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params, url }) => {
-	ensureBoard(db, params.id);
-	const label = labelKey(url.searchParams.get('label'));
-	return {
-		columns: getBoard(db, params.id, { label }),
-		labels: projectLabels(db, params.id),
-		label
-	};
-};
-
-/**
- * Where a dropped card goes in its whole column. With a label filter on, the board only
- * shows some cards, so the place it was dropped at is counted among those.
- */
-function dropIndex(
-	projectId: string,
-	cardId: string,
-	columnId: string,
-	index: number,
-	label: string | null
-) {
-	if (!label) return index;
-	const others = (filter: { label?: string }) =>
-		(getBoard(db, projectId, filter).find((c) => c.id === columnId)?.cards ?? [])
-			.map((c) => c.id)
-			.filter((id) => id !== cardId);
-	return fullIndex(others({}), others({ label }), index);
-}
+export const load: PageServerLoad = ({ params, url }) => boardPage(db, params.id, url);
 
 export const actions: Actions = {
 	addCard: async ({ request, params }) => {
@@ -53,23 +23,7 @@ export const actions: Actions = {
 		if (!createCard(db, params.id, columnId, parsed.data)) error(404, 'Column not found');
 		return { addCard: { columnId, added: true } };
 	},
-	moveCard: async ({ request, params }) => {
-		const form = await request.formData();
-		const index = Number(formText(form, 'index'));
-		if (!Number.isInteger(index) || index < 0) return fail(400, { moveCard: 'Bad position' });
-		const cardId = formText(form, 'cardId');
-		const columnId = formText(form, 'columnId');
-		const label = labelKey(formText(form, 'label'));
-		const moved = moveCard(
-			db,
-			params.id,
-			cardId,
-			columnId,
-			dropIndex(params.id, cardId, columnId, index, label)
-		);
-		if (!moved) error(404, 'Card or column not found');
-		return { moveCard: 'ok' };
-	},
+	moveCard: async ({ request, params }) => moveCardAction(db, params.id, await request.formData()),
 	createColumn: async ({ request, params }) => {
 		const form = await request.formData();
 		const parsed = parseColumnForm(form);
