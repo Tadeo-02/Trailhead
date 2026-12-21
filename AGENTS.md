@@ -143,24 +143,7 @@ status note instead.
 
 ## Working on the Trailhead codebase
 
-- Stack: SvelteKit (Svelte 5, TypeScript) with `adapter-node`, SQLite through
-  Drizzle and `better-sqlite3`, Vitest. See the README for setup and scripts.
-- Data access lives in `src/lib/server/*.ts`; every function takes the database
-  as its first argument so tests can pass an in-memory one
-  (`src/lib/server/db/test-db.ts`). Form parsing and validation live in
-  `src/lib/*.ts` and are shared by the routes and the MCP server.
-- The MCP server is in `src/mcp/`: `server.ts` registers the tools, `overview.ts`
-  builds the project brief, `refs.ts` resolves ids and names, `config.ts` finds
-  and opens the database, `main.ts` serves stdio, and `start.js` runs it through `tsx`. A new app
-  feature that agents should use gets a tool in `server.ts`, a line in the
-  overview if it matters at a glance, a test in `server.spec.ts`, and a row in
-  the table above.
-- The desktop launcher is plain Node in `desktop/`; the app window is a Tauri 2
-  (Rust) program in `desktop/shell` (see its README). After changing Rust code,
-  run `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
-  there.
-- Import shared code as `#lib/<path>.ts` (with the extension).
-- UI styling follows `DESIGN.md`.
-- Before pushing: `npm run lint`, `npm run check`, `npm test`, `npm run build`.
-- Commits and PR titles use Conventional Commits (`feat(scope): …`, `fix: …`,
-  `docs: …`, `chore: …`).
+Read [CLAUDE.md](CLAUDE.md) and then [docs/index.md](docs/index.md), the wiki: product rules, coding standards,
+the steps a new feature needs (MCP tool included) and the decisions behind the app. Its rules are strict. After
+building anything, have the change reviewed against the wiki (Claude Code: the `reviewer` subagent in
+`.claude/agents/`).

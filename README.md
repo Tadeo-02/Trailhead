@@ -191,6 +191,7 @@ GitHub Actions runs lint, type check, tests with coverage and the build on every
 - `src/lib/tools.ts` — the catalog of project tools (to-dos, message board, chat…)
 - `src/lib/server/project-store.ts` — project queries; `projects.ts` binds them to the app database
 - `src/mcp/` — the MCP server for AI agents (see `AGENTS.md`)
+- `docs/` — the wiki for anyone changing the code: product rules, standards, decisions (start at `docs/index.md`)
 
 ## Routes
 
