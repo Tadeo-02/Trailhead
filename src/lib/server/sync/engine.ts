@@ -157,8 +157,8 @@ async function fetchChanges(client: Database, remote: Remote): Promise<PulledCha
  * than the pulled version keeps the local edit (it goes online on the next push).
  */
 export function applyChanges(client: Database, changes: PulledChange[]): SyncResult {
+	if (changes.length === 0) return { pushed: 0, pulled: 0, skipped: 0 };
 	const result: SyncResult = { pushed: 0, pulled: 0, skipped: 0 };
-	if (changes.length === 0) return result;
 	const device = deviceId(client);
 	const tables = new Map(syncedTables(client).map((t) => [t.name, t]));
 	const local = client.prepare(`SELECT version FROM sync_row WHERE tbl = ? AND pk = ?`).pluck();
