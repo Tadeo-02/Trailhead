@@ -61,7 +61,9 @@ export function settings() {
 		// WEBKIT_* lines in .env (e.g. WEBKIT_DISABLE_DMABUF_RENDERER=1) reach the app window.
 		windowEnv: Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith('WEBKIT_'))),
 		database: fromRepo(env.DATABASE_URL, defaultDatabase),
-		uploads: fromRepo(env.UPLOADS_DIR, defaultUploads)
+		uploads: fromRepo(env.UPLOADS_DIR, defaultUploads),
+		// Optional settings the app reads as they are: GitHub token and online sync.
+		passThrough: pick(env, ['GITHUB_TOKEN', 'SYNC_URL', 'SYNC_TOKEN', 'SYNC_INTERVAL'])
 	};
 }
 
@@ -69,6 +71,7 @@ export function settings() {
 export function serverEnv(s = settings()) {
 	return {
 		...process.env,
+		...s.passThrough,
 		DATABASE_URL: s.database,
 		UPLOADS_DIR: s.uploads,
 		HOST: 'localhost',
