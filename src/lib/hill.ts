@@ -32,6 +32,20 @@ export const PHASE_LABEL: Record<HillPhase, string> = {
 	done: 'Done'
 };
 
+/** Where the hill chart sits on the project page, set in "Arrange tools". */
+export const HILL_PLACEMENTS = ['top', 'bottom', 'hidden'] as const;
+export type HillPlacement = (typeof HILL_PLACEMENTS)[number];
+
+/** A form's `placement` value, or null when it isn't one of HILL_PLACEMENTS. */
+export function parseHillPlacement(raw: FormDataEntryValue | null): HillPlacement | null {
+	return HILL_PLACEMENTS.find((p) => p === raw) ?? null;
+}
+
+/** A saved placement; anything unknown counts as the default, 'top'. */
+export function hillPlacementOf(saved: string | null | undefined): HillPlacement {
+	return HILL_PLACEMENTS.find((p) => p === saved) ?? 'top';
+}
+
 /** Round and clamp any number to a whole hill position. */
 export function clampPosition(value: number): number {
 	if (!Number.isFinite(value)) return HILL_MIN;

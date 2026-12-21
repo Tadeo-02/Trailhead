@@ -1,6 +1,8 @@
+import { error, fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { hillActions } from '#lib/server/hill-actions.ts';
 import { getHill } from '#lib/server/hill.ts';
+import { parseHillPlacement } from '#lib/hill.ts';
 import { parseMoveForm, parseOrderForm, pinFromForm, projects } from '#lib/server/projects.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -20,6 +22,12 @@ export const actions: Actions = {
 	move: async ({ request, params }) => {
 		const move = parseMoveForm(await request.formData());
 		if (move) projects.moveTool(params.id, move.key, move.by);
+	},
+	// Arrange mode's hill chart buttons: above the tools, below them, or hidden.
+	placeHill: async ({ request, params }) => {
+		const placement = parseHillPlacement((await request.formData()).get('placement'));
+		if (!placement) return fail(400, { placeHill: { error: 'Pick top, bottom or hidden.' } });
+		if (!projects.setHillPlacement(params.id, placement)) error(404, 'Project not found');
 	},
 	...hillActions
 };

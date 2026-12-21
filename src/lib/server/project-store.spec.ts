@@ -171,6 +171,16 @@ describe('project store', () => {
 		expect(store.updateProject(p.id, { name: 'x', description: null })).toBe(false);
 	});
 
+	it('puts the hill chart on top by default, and moves or hides it', () => {
+		const p = store.createProject({ name: 'Hilly', description: null });
+		expect(store.getProject(p.id)!.hillPlacement).toBe('top');
+		expect(store.setHillPlacement(p.id, 'bottom')).toBe(true);
+		expect(store.getProject(p.id)!.hillPlacement).toBe('bottom');
+		store.setHillPlacement(p.id, 'hidden');
+		expect(store.getProject(p.id)!.hillPlacement).toBe('hidden');
+		expect(store.setHillPlacement('missing', 'top')).toBe(false);
+	});
+
 	it('saves and clears project dates', () => {
 		const p = store.createProject({
 			name: 'Trip',

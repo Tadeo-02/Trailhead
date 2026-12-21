@@ -21,6 +21,9 @@ All rules on this page are built unless marked **not built yet**.
 - The owner can reorder a project's tools ("Arrange tools", `?arrange`). Hidden tools keep their slot. Tools a
   project never placed come after the placed ones, in catalog order.
 - Hill charts are not a catalog tool: they show on the project page when To-dos is on.
+- In "Arrange tools" the hill chart can go above the tools (the default), below them, or be hidden. Hiding it
+  only hides the chart on the project page: the lists keep their places and history, and the history page still
+  works. A hidden hill chart shows as a placeholder in arrange mode, so it can be shown again.
 - Chat: **not built yet**. It is in the catalog and shows a placeholder page.
 
 ## Lineup

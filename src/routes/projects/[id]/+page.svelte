@@ -7,6 +7,7 @@
 	import HillChart from '#lib/components/HillChart.svelte';
 	import PinButton from '#lib/components/PinButton.svelte';
 	import ToolSketch from '#lib/components/ToolSketch.svelte';
+	import { hillPlacementOf } from '#lib/hill.ts';
 	import { spanLabel } from '#lib/lineup.ts';
 	import { localIsoDate } from '#lib/todos.ts';
 	import type { ToolKey } from '#lib/tools.ts';
@@ -19,6 +20,13 @@
 	// Arrange mode lives in the URL (?arrange) so it works without JavaScript too.
 	const arranging = $derived(page.url.searchParams.has('arrange'));
 	const projectHref = $derived(resolve('/projects/[id]', { id: project.id }));
+
+	// The hill chart sits above the tools, below them, or is hidden (set in arrange mode).
+	const placement = $derived(hillPlacementOf(project.hillPlacement));
+	const hillHasContent = $derived(
+		!!data.hill && (data.hill.lists.length > 0 || data.hill.available.length > 0)
+	);
+	let hillForm = $state<HTMLFormElement>();
 
 	// The order on screen. Dragging rewrites it live; saved data resets it.
 	let order = $derived(tools.map((t) => t.key));
@@ -78,6 +86,15 @@
 			)?.focus();
 		};
 	}
+
+	// The hill chart jumps to its new place, so keep focus on its buttons.
+	function placeEnhance() {
+		return async ({ update }: { update: () => Promise<void> }) => {
+			await update();
+			await tick();
+			hillForm?.querySelector('button')?.focus();
+		};
+	}
 </script>
 
 <svelte:head>
@@ -98,7 +115,7 @@
 	</div>
 	<div class="actions">
 		<PinButton id={project.id} pinned={project.pinned} />
-		{#if tools.length > 1}
+		{#if tools.length > 1 || hillHasContent}
 			{#if arranging}
 				<a class="btn primary" href={projectHref}>Done arranging</a>
 			{:else}
@@ -111,20 +128,62 @@
 	</div>
 </header>
 
-{#if data.hill && (data.hill.lists.length || data.hill.available.length)}
-	<section class="panel hill" aria-labelledby="hill-title">
-		<div class="hill-head">
-			<h2 id="hill-title">Hill chart</h2>
-			<a href={resolve('/projects/[id]/hill', { id: project.id })}>History</a>
-		</div>
-		<HillChart hill={data.hill} projectId={project.id} />
-	</section>
-{/if}
+{#snippet hillButtons()}
+	<form
+		method="POST"
+		action="?arrange&/placeHill"
+		use:enhance={placeEnhance}
+		bind:this={hillForm}
+		class="hill-place"
+	>
+		{#if placement !== 'top'}
+			<button class="btn" name="placement" value="top">
+				{placement === 'hidden' ? 'Show above tools' : 'Move above tools'}
+			</button>
+		{/if}
+		{#if placement !== 'bottom'}
+			<button class="btn" name="placement" value="bottom">
+				{placement === 'hidden' ? 'Show below tools' : 'Move below tools'}
+			</button>
+		{/if}
+		{#if placement !== 'hidden'}
+			<button class="btn" name="placement" value="hidden">Hide</button>
+		{/if}
+	</form>
+{/snippet}
+
+{#snippet hillSection()}
+	{#if hillHasContent && data.hill && placement !== 'hidden'}
+		<section class="panel hill {placement}" class:arranging aria-labelledby="hill-title">
+			<div class="hill-head">
+				<h2 id="hill-title">Hill chart</h2>
+				{#if arranging}
+					{@render hillButtons()}
+				{:else}
+					<a href={resolve('/projects/[id]/hill', { id: project.id })}>History</a>
+				{/if}
+			</div>
+			<HillChart hill={data.hill} projectId={project.id} />
+		</section>
+	{:else if hillHasContent && arranging}
+		<section class="panel hill hidden-hill" aria-labelledby="hill-title">
+			<div class="hill-head">
+				<h2 id="hill-title">Hill chart</h2>
+				{@render hillButtons()}
+			</div>
+			<p class="muted">Hidden on this page. Its lists and history are kept.</p>
+		</section>
+	{/if}
+{/snippet}
+
+{#if placement !== 'bottom'}{@render hillSection()}{/if}
 
 {#if tools.length}
 	{#if arranging}
 		<p class="hint muted">
-			Drag the tiles into the order you want, or use the arrows. It saves as you go.
+			Drag the tiles into the order you want, or use the arrows.
+			{#if hillHasContent}The hill chart's buttons move or hide it.{/if}
+			It saves as you go.
 		</p>
 	{/if}
 	<!-- Tiles can be dragged in and out of arrange mode, so the save form is always here. -->
@@ -193,6 +252,8 @@
 		<a href={resolve('/projects/[id]/settings', { id: project.id })}>Choose tools</a>
 	</p>
 {/if}
+
+{#if placement === 'bottom'}{@render hillSection()}{/if}
 
 <style>
 	header {
@@ -307,10 +368,28 @@
 	.hill {
 		margin-bottom: calc(var(--space) * 5);
 	}
+	.hill.bottom {
+		margin: calc(var(--space) * 5) 0 0;
+	}
+	.hill.arranging,
+	.hidden-hill {
+		border-style: dashed;
+		border-color: var(--muted);
+	}
+	.hidden-hill p {
+		margin: 0;
+	}
+	.hill-place {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: var(--space);
+	}
 	.hill-head {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
+		gap: var(--space);
 		margin-bottom: calc(var(--space) * 2);
 	}
 	.hill-head h2 {
