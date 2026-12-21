@@ -12,6 +12,7 @@ import {
 	type Tool,
 	type ToolKey
 } from '../tools';
+import type { HillPlacement } from '../hill';
 import { isIsoDate } from '../todos';
 
 type DB = BetterSQLite3Database<typeof schema>;
@@ -133,6 +134,11 @@ export function createProjectStore(db: DB) {
 
 		setPinned(id: string, pinned: boolean): boolean {
 			return db.update(project).set({ pinned }).where(eq(project.id, id)).run().changes > 0;
+		},
+
+		/** Put the hill chart above the tools, below them, or hide it. */
+		setHillPlacement(id: string, hillPlacement: HillPlacement): boolean {
+			return db.update(project).set({ hillPlacement }).where(eq(project.id, id)).run().changes > 0;
 		},
 
 		setTools(id: string, tools: readonly ToolKey[]): void {

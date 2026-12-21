@@ -13,7 +13,7 @@ function checkout(env?: string, withDb = true) {
 	if (withDb) {
 		const db = new Database(path.join(root, 'local.db'));
 		db.exec(
-			'create table project (id text primary key, name text not null, description text, pinned integer not null default 0, starts_on text, ends_on text, created_at integer not null)'
+			"create table project (id text primary key, name text not null, description text, pinned integer not null default 0, starts_on text, ends_on text, hill_placement text not null default 'top', created_at integer not null)"
 		);
 		db.close();
 	}

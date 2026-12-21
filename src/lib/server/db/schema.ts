@@ -20,6 +20,8 @@ export const project = sqliteTable('project', {
 	// endsOn (inclusive) needs startsOn. A start with no end means "ongoing".
 	startsOn: text('starts_on'),
 	endsOn: text('ends_on'),
+	// Where the hill chart sits on the project page: 'top', 'bottom' or 'hidden'.
+	hillPlacement: text('hill_placement').notNull().default('top'),
 	createdAt: integer('created_at', { mode: 'timestamp' })
 		.notNull()
 		.$defaultFn(() => new Date())

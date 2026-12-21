@@ -3,14 +3,44 @@ import {
 	clampPosition,
 	describeMove,
 	hillHeight,
+	hillPlacementOf,
+	hillChoices,
 	hillPhase,
 	hillPoint,
+	parseHillPlacement,
 	parsePosition,
 	placeLabels,
 	positionAt
 } from './hill';
 
 const g = { left: 0, right: 200, base: 100, top: 0 };
+
+describe('hill placement', () => {
+	it('reads only known placements from a form', () => {
+		expect(parseHillPlacement('bottom')).toBe('bottom');
+		expect(parseHillPlacement('hidden')).toBe('hidden');
+		expect(parseHillPlacement('sideways')).toBeNull();
+		expect(parseHillPlacement(null)).toBeNull();
+	});
+
+	it('offers every placement but the current one', () => {
+		expect(hillChoices('top')).toEqual([
+			{ value: 'bottom', label: 'Move below tools' },
+			{ value: 'hidden', label: 'Hide' }
+		]);
+		expect(hillChoices('bottom').map((c) => c.label)).toEqual(['Move above tools', 'Hide']);
+		expect(hillChoices('hidden').map((c) => c.label)).toEqual([
+			'Show above tools',
+			'Show below tools'
+		]);
+	});
+
+	it('treats an unknown saved placement as top', () => {
+		expect(hillPlacementOf('bottom')).toBe('bottom');
+		expect(hillPlacementOf('weird')).toBe('top');
+		expect(hillPlacementOf(null)).toBe('top');
+	});
+});
 
 describe('hill helpers', () => {
 	it('clamps and rounds positions', () => {

@@ -11,6 +11,7 @@ import {
 	parseToolsForm,
 	type ProjectStore
 } from './project-store';
+import { placeHill } from './project-actions';
 
 // drizzle-kit's bundled types pull in drivers we don't install, so describe the two calls we use.
 const kit = drizzleKit as unknown as {
@@ -169,6 +170,26 @@ describe('project store', () => {
 		expect(store.deleteProject(p.id)).toBe(true);
 		expect(store.getProject(p.id)).toBeUndefined();
 		expect(store.updateProject(p.id, { name: 'x', description: null })).toBe(false);
+	});
+
+	it('puts the hill chart on top by default, and moves or hides it', () => {
+		const p = store.createProject({ name: 'Hilly', description: null });
+		expect(store.getProject(p.id)!.hillPlacement).toBe('top');
+		expect(store.setHillPlacement(p.id, 'bottom')).toBe(true);
+		expect(store.getProject(p.id)!.hillPlacement).toBe('bottom');
+		store.setHillPlacement(p.id, 'hidden');
+		expect(store.getProject(p.id)!.hillPlacement).toBe('hidden');
+		expect(store.setHillPlacement('missing', 'top')).toBe(false);
+	});
+
+	it('saves the hill placement from the arrange form', () => {
+		const p = store.createProject({ name: 'Hilly', description: null });
+		expect(placeHill(store, p.id, form([['placement', 'hidden']]))).toEqual({
+			placeHill: { placement: 'hidden' }
+		});
+		expect(store.getProject(p.id)!.hillPlacement).toBe('hidden');
+		expect(placeHill(store, p.id, form([['placement', 'left']]))).toMatchObject({ status: 400 });
+		expect(() => placeHill(store, 'missing', form([['placement', 'top']]))).toThrow();
 	});
 
 	it('saves and clears project dates', () => {
