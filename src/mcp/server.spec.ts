@@ -43,6 +43,8 @@ describe('Trailhead MCP server', () => {
 		expect(names).toContain('move_card');
 		expect(names).toContain('add_column');
 		expect(names).toContain('update_column');
+		expect(names).toContain('get_card');
+		expect(names).toContain('comment_on_card');
 		expect(names.some((n) => n.startsWith('delete'))).toBe(false);
 	});
 
@@ -263,6 +265,8 @@ describe('Trailhead MCP server, reading in detail', () => {
 			['update_todo', { todoId: 'nope', title: 'x' }],
 			['update_card', { cardId: 'nope', title: 'x' }],
 			['move_card', { cardId: 'nope', column: 'done' }],
+			['get_card', { cardId: 'nope' }],
+			['comment_on_card', { cardId: 'nope', body: 'hi' }],
 			['read_message', { messageId: 'nope' }],
 			['comment_on_message', { messageId: 'nope', body: 'hi' }],
 			['read_doc', { itemId: 'nope' }],
@@ -312,6 +316,137 @@ describe('Trailhead MCP server, reading in detail', () => {
 		}[];
 		expect(board.map((c) => c.kind)).toEqual(['triage', 'done', 'not_now']);
 		expect(board[2].cards.map((c) => c.title)).toEqual(['Search']);
+	});
+
+	it('tracks cards as issues: labels, links, comments and get_card', async () => {
+		const { call } = await setup();
+		type Detail = {
+			id: string;
+			column: string;
+			labels: string[];
+			parent: { storyId: string } | null;
+			children: { storyId: string }[];
+			blockedBy: { storyId: string; open: boolean }[];
+			blocking: { storyId: string }[];
+			blocked: boolean;
+			comments?: { body: string }[];
+		};
+		await call('add_card', { project: 'Trailhead', title: 'Export spec', storyId: 'S-01' });
+		await call('add_card', { project: 'Trailhead', title: 'Schema', storyId: 'T-01' });
+		const ticket = (
+			await call('add_card', {
+				project: 'Trailhead',
+				title: 'Export to CSV',
+				storyId: 'T-02',
+				labels: ['Ready-for-agent', 'enhancement'],
+				parent: 'S-01',
+				blockedBy: ['T-01']
+			})
+		).json() as Detail;
+		expect(ticket).toMatchObject({
+			column: 'Triage',
+			labels: ['enhancement', 'ready-for-agent'],
+			parent: { storyId: 'S-01' },
+			blockedBy: [{ storyId: 'T-01', open: true }],
+			blocked: true
+		});
+		expect(ticket.comments).toBeUndefined();
+
+		const comment = await call('comment_on_card', {
+			project: 'Trailhead',
+			cardId: 'T-02',
+			body: 'Started. — Claude Code'
+		});
+		expect(comment.isError).toBe(false);
+		expect(
+			(await call('comment_on_card', { project: 'Trailhead', cardId: 'T-02', body: ' ' })).isError
+		).toBe(true);
+
+		const board = (
+			await call('get_card_table', { project: 'Trailhead', label: 'READY-FOR-AGENT' })
+		).json() as {
+			cards: {
+				storyId: string;
+				labels: string[];
+				blockedBy: string[];
+				blocked: boolean;
+				parentId: string;
+			}[];
+		}[];
+		const cards = board.flatMap((c) => c.cards);
+		expect(cards.map((c) => c.storyId)).toEqual(['T-02']);
+		expect(cards[0]).toMatchObject({ blocked: true, blockedBy: [expect.any(String)] });
+		expect(board).toHaveLength(3);
+
+		await call('move_card', { project: 'Trailhead', cardId: 'T-01', column: 'done' });
+		const read = (
+			await call('get_card', { project: 'Trailhead', cardId: 't-02' })
+		).json() as Detail;
+		expect(read.blocked).toBe(false);
+		expect(read.blockedBy).toMatchObject([
+			{ storyId: 'T-01', title: 'Schema', column: 'Done', open: false }
+		]);
+		expect(read.comments!.map((c) => c.body)).toEqual(['Started. — Claude Code']);
+		const spec = (
+			await call('get_card', { project: 'Trailhead', cardId: 'S-01' })
+		).json() as Detail;
+		expect(spec.children.map((c) => c.storyId)).toEqual(['T-02']);
+		const schema = (
+			await call('get_card', { project: 'Trailhead', cardId: 'T-01' })
+		).json() as Detail;
+		expect(schema.blocking.map((c) => c.storyId)).toEqual(['T-02']);
+
+		const cleared = (
+			await call('update_card', {
+				project: 'Trailhead',
+				cardId: 'T-02',
+				labels: [],
+				parent: null,
+				blockedBy: []
+			})
+		).json() as Detail;
+		expect(cleared).toMatchObject({ labels: [], parent: null, blockedBy: [], blocked: false });
+		// Leaving links out keeps them.
+		await call('update_card', { project: 'Trailhead', cardId: 'T-02', parent: 'S-01' });
+		const kept = (
+			await call('update_card', { project: 'Trailhead', cardId: 'T-02', title: 'Export to CSV' })
+		).json() as Detail;
+		expect(kept.parent).toMatchObject({ storyId: 'S-01' });
+	});
+
+	it('refuses links that loop or labels with commas, and changes nothing then', async () => {
+		const { call } = await setup();
+		await call('add_card', { project: 'Trailhead', title: 'A', storyId: 'T-01' });
+		await call('add_card', {
+			project: 'Trailhead',
+			title: 'B',
+			storyId: 'T-02',
+			blockedBy: ['T-01']
+		});
+
+		const loop = await call('update_card', {
+			project: 'Trailhead',
+			cardId: 'T-01',
+			title: 'Renamed',
+			blockedBy: ['T-02']
+		});
+		expect(loop.isError).toBe(true);
+		expect(loop.text).toBe('"T-02 · B" is already blocked by "T-01 · A", so it can\'t block it.');
+		const self = await call('update_card', {
+			project: 'Trailhead',
+			cardId: 'T-01',
+			parent: 'T-01'
+		});
+		expect(self.text).toMatch(/own parent/);
+		const commas = await call('add_card', { project: 'Trailhead', title: 'C', labels: ['a,b'] });
+		expect(commas.isError).toBe(true);
+		const missing = await call('add_card', { project: 'Trailhead', title: 'D', parent: 'T-99' });
+		expect(missing.isError).toBe(true);
+
+		const board = (await call('get_card_table', { project: 'Trailhead' })).json() as {
+			cards: { title: string }[];
+		}[];
+		expect(board[0].cards.map((c) => c.title)).toEqual(['A', 'B']);
 	});
 
 	it('builds a story map: activity columns and user story cards', async () => {

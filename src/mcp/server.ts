@@ -15,15 +15,23 @@ import {
 	updateTodo
 } from '#lib/server/todos.ts';
 import {
+	addCardComment,
 	createCard,
 	createColumn,
 	ensureBoard,
 	getBoard,
 	getCard,
+	getCardDetail,
 	moveCard,
 	placeColumn,
 	renameColumn,
-	updateCard
+	setCardLinks,
+	setLabels,
+	updateCard,
+	type BoardCard,
+	type CardDetail,
+	type CardLinks,
+	type LinkedCard
 } from '#lib/server/cards.ts';
 import {
 	addComment,
@@ -51,7 +59,14 @@ import {
 import { addToHill, getHill, moveOnHill } from '#lib/server/hill.ts';
 import { getHistory } from '#lib/server/history.ts';
 import { createProjectStore } from '#lib/server/project-store.ts';
-import { criteriaList, criteriaText, parseCardForm, parseColumnForm } from '#lib/cards.ts';
+import {
+	criteriaList,
+	criteriaText,
+	labelKey,
+	parseCardForm,
+	parseColumnForm,
+	parseLabels
+} from '#lib/cards.ts';
 import type { Card } from '#lib/server/db/schema.ts';
 import { describeSchedule, latestAsked, parseAnswerForm } from '#lib/checkins.ts';
 import { parseDocForm } from '#lib/docs.ts';
@@ -92,7 +107,9 @@ card table, upcoming schedule, recent messages, docs and check-ins, with the ids
 tools take. Projects, lists, columns and categories can also be named instead of using ids.
 Typical loop: read the overview, pick up a card or to-do, move the card to the column for
 work in progress, do the work, then complete the to-do or move the card to Done and post a
-short progress note (comment on a message or a check-in answer). Keep project docs current
+short progress note (comment on the card or a message, or answer a check-in). Cards double as
+issues: get_card reads one with its comments and links; labels, parent and blockedBy are set
+with add_card and update_card. Keep project docs current
 with update_doc. Nothing here deletes data; ask the person to delete things in the app.
 Dates are YYYY-MM-DD in the person's local time.`;
 
@@ -117,6 +134,60 @@ function cardView(c: Card) {
 		dueOn: c.dueOn
 	};
 }
+
+/** A card on the board: its fields plus labels and links. */
+function boardCardView(c: BoardCard) {
+	return {
+		...cardView(c),
+		labels: c.labels,
+		parentId: c.parentId,
+		blockedBy: c.blockedBy,
+		blocked: c.blocked
+	};
+}
+
+function linkView(l: LinkedCard) {
+	return { id: l.card.id, storyId: l.card.storyId, title: l.card.title, column: l.column.name };
+}
+
+/** One card with its column, labels, links and (optionally) comments. */
+function detailView(d: CardDetail, withComments = true) {
+	return {
+		...cardView(d.card),
+		column: d.column.name,
+		columnId: d.column.id,
+		labels: d.labels,
+		parent: d.parent && linkView(d.parent),
+		children: d.children.map(linkView),
+		blockedBy: d.blockedBy.map((b) => ({ ...linkView(b), open: b.open })),
+		blocking: d.blocking.map(linkView),
+		blocked: d.blocked,
+		...(withComments && {
+			comments: d.comments.map((c) => ({
+				id: c.id,
+				body: c.body,
+				createdAt: c.createdAt,
+				updatedAt: c.updatedAt
+			}))
+		})
+	};
+}
+
+const linkFields = {
+	labels: z
+		.array(z.string())
+		.describe(
+			'Free-form labels, e.g. ["bug", "ready-for-agent"]. Stored lowercase, no commas. Replaces the whole set; [] clears.'
+		),
+	parent: z
+		.string()
+		.describe('The card this one is part of (e.g. its spec): a card id or story id.'),
+	blockedBy: z
+		.array(z.string())
+		.describe(
+			'Cards this one waits for, as card ids or story ids. Replaces the whole list; [] clears. A blocker is open until it is in Done.'
+		)
+};
 
 const storyFields = {
 	storyId: z.string().describe('Short story id shown before the title, e.g. "HU-01".'),
@@ -193,6 +264,18 @@ export function createTrailheadServer({
 				`No card ${ref} in "${project.name}". Use a card id or story id from get_card_table.`
 			);
 		return getCard(db, project.id, pick(cards, ref, 'card', (c) => c.id, names).id)!;
+	}
+
+	/** Resolve parent and blocker refs to card ids, before anything is written. */
+	function linksOf(
+		project: { id: string; name: string },
+		parent: string | null | undefined,
+		blockedBy: string[] | undefined
+	): CardLinks {
+		return {
+			parentId: parent === undefined || parent === null ? parent : cardOf(project, parent).card.id,
+			blockerIds: blockedBy?.map((ref) => cardOf(project, ref).card.id)
+		};
 	}
 
 	function columnView(c: { id: string; name: string; kind: string }) {
@@ -433,18 +516,71 @@ export function createTrailheadServer({
 		{
 			title: 'Get the card table',
 			description:
-				"A project's card table: every column left to right (Triage, the person's own columns, Done, Not now) with its cards. Cards carry their notes, and story map fields when set: story id, acceptance criteria, status and side note.",
-			inputSchema: z.object({ project: projectArg }),
+				"A project's card table: every column left to right (Triage, the person's own columns, Done, Not now) with its cards. Cards carry their notes, labels, parentId, blockedBy (card ids) and blocked (true while a blocker is not in Done), and story map fields when set: story id, acceptance criteria, status and side note. Pass a label to see only the cards that have it. For one card with its comments, use get_card.",
+			inputSchema: z.object({
+				project: projectArg,
+				label: z
+					.string()
+					.optional()
+					.describe('Only cards with this label, e.g. "ready-for-agent". Every column still shows.')
+			}),
 			annotations: READ
 		},
-		({ project }) =>
+		({ project, label }) =>
 			run(() => {
 				const p = findProject(db, project);
 				requireTool(p, 'cards');
 				ensureBoard(db, p.id);
 				return jsonResult(
-					getBoard(db, p.id).map((c) => ({ ...columnView(c), cards: c.cards.map(cardView) }))
+					getBoard(db, p.id, { label: labelKey(label) }).map((c) => ({
+						...columnView(c),
+						cards: c.cards.map(boardCardView)
+					}))
 				);
+			})
+	);
+
+	server.registerTool(
+		'get_card',
+		{
+			title: 'Get a card',
+			description:
+				'One card by id or story id ("T-04"), as an issue: its fields, column, labels, parent and children, the cards it is blocked by (each with whether it is still open) and the cards it blocks, and its comments, oldest first.',
+			inputSchema: z.object({
+				project: projectArg,
+				cardId: z.string().describe('Card id, or its story id such as "HU-01".')
+			}),
+			annotations: READ
+		},
+		({ project, cardId }) =>
+			run(() => {
+				const p = findProject(db, project);
+				requireTool(p, 'cards');
+				const { card } = cardOf(p, cardId);
+				return jsonResult(detailView(getCardDetail(db, p.id, card.id)!));
+			})
+	);
+
+	server.registerTool(
+		'comment_on_card',
+		{
+			title: 'Comment on a card',
+			description:
+				"Add a comment to a card: progress, a question, a decision, or why it was closed. Body is Markdown. Comments can't be edited or deleted here, and they show as the person's, so sign longer ones.",
+			inputSchema: z.object({
+				project: projectArg,
+				cardId: z.string().describe('Card id, or its story id such as "HU-01".'),
+				body: z.string().describe('Markdown.')
+			}),
+			annotations: WRITE
+		},
+		({ project, cardId, body }) =>
+			run(() => {
+				const p = findProject(db, project);
+				requireTool(p, 'cards');
+				const { card } = cardOf(p, cardId);
+				const input = valid(parseCommentForm(formOf({ body })));
+				return jsonResult(addCardComment(db, p.id, card.id, input.body)!);
 			})
 	);
 
@@ -516,7 +652,7 @@ export function createTrailheadServer({
 		{
 			title: 'Add a card',
 			description:
-				'Add a card to the bottom of a column (Triage unless a column is given): a bug, feature or task, or a user story of a story map, with its story id, the "As a…, I want…, so that…" text in notes, acceptance criteria, a status note and a side note.',
+				'Add a card to the bottom of a column (Triage unless a column is given): a bug, feature, task or issue, or a user story of a story map, with its story id, the "As a…, I want…, so that…" text in notes, acceptance criteria, a status note and a side note. It can carry labels, a parent card and the cards it is blocked by.',
 			inputSchema: z.object({
 				project: projectArg,
 				title: z.string(),
@@ -532,15 +668,33 @@ export function createTrailheadServer({
 				storyId: storyFields.storyId.optional(),
 				acceptanceCriteria: storyFields.acceptanceCriteria.optional(),
 				status: storyFields.status.optional(),
-				sideNote: storyFields.sideNote.optional()
+				sideNote: storyFields.sideNote.optional(),
+				labels: linkFields.labels.optional(),
+				parent: linkFields.parent.optional(),
+				blockedBy: linkFields.blockedBy.optional()
 			}),
 			annotations: WRITE
 		},
-		({ project, title, notes, dueOn, column, storyId, acceptanceCriteria, status, sideNote }) =>
+		({
+			project,
+			title,
+			notes,
+			dueOn,
+			column,
+			storyId,
+			acceptanceCriteria,
+			status,
+			sideNote,
+			labels,
+			parent,
+			blockedBy
+		}) =>
 			run(() => {
 				const p = findProject(db, project);
 				requireTool(p, 'cards');
 				const col = columnOf(p.id, column ?? 'triage');
+				const tags = labels && valid(parseLabels(labels)).labels;
+				const links = linksOf(p, parent, blockedBy);
 				const input = valid(
 					parseCardForm(
 						formOf({
@@ -555,7 +709,10 @@ export function createTrailheadServer({
 					)
 				);
 				const created = createCard(db, p.id, col.id, input)!;
-				return jsonResult({ ...cardView(created), column: col.name });
+				const problem = setCardLinks(db, p.id, created.id, links);
+				if (problem) throw new ToolError(problem);
+				if (tags) setLabels(db, p.id, created.id, tags);
+				return jsonResult(detailView(getCardDetail(db, p.id, created.id)!, false));
 			})
 	);
 
@@ -564,7 +721,7 @@ export function createTrailheadServer({
 		{
 			title: 'Update a card',
 			description:
-				"Change a card's title, notes, due date or story map fields. Fields left out stay as they are; pass null to clear one.",
+				"Change a card's title, notes, due date, story map fields, labels, parent or blockers. Fields left out stay as they are; pass null to clear one ([] for labels and blockedBy). To add a comment, use comment_on_card instead of editing notes.",
 			inputSchema: z.object({
 				project: projectArg,
 				cardId: z.string().describe('Card id, or its story id such as "HU-01".'),
@@ -574,11 +731,14 @@ export function createTrailheadServer({
 				storyId: storyFields.storyId.nullable().optional(),
 				acceptanceCriteria: storyFields.acceptanceCriteria.nullable().optional(),
 				status: storyFields.status.nullable().optional(),
-				sideNote: storyFields.sideNote.nullable().optional()
+				sideNote: storyFields.sideNote.nullable().optional(),
+				labels: linkFields.labels.optional(),
+				parent: linkFields.parent.nullable().optional(),
+				blockedBy: linkFields.blockedBy.optional()
 			}),
 			annotations: { ...WRITE, idempotentHint: true }
 		},
-		({ project, cardId, title, acceptanceCriteria, ...fields }) =>
+		({ project, cardId, title, acceptanceCriteria, labels, parent, blockedBy, ...fields }) =>
 			run(() => {
 				const p = findProject(db, project);
 				requireTool(p, 'cards');
@@ -599,9 +759,13 @@ export function createTrailheadServer({
 						})
 					)
 				);
-				updateCard(db, p.id, c.id, input);
-				const after = getCard(db, p.id, c.id)!;
-				return jsonResult({ ...cardView(after.card), column: after.column.name });
+				const tags = labels && valid(parseLabels(labels)).labels;
+				if (parent !== undefined || blockedBy !== undefined) {
+					const problem = setCardLinks(db, p.id, c.id, linksOf(p, parent, blockedBy));
+					if (problem) throw new ToolError(problem);
+				}
+				updateCard(db, p.id, c.id, input, tags);
+				return jsonResult(detailView(getCardDetail(db, p.id, c.id)!, false));
 			})
 	);
 

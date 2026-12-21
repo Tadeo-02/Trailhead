@@ -4,7 +4,12 @@ import {
 	criteriaList,
 	criteriaText,
 	criterionLabel,
+	findLoop,
+	fullIndex,
+	labelKey,
 	moveId,
+	parseLabels,
+	parseLabelsForm,
 	parseCardForm,
 	parseColumnForm,
 	sortColumns
@@ -104,5 +109,77 @@ describe('card helpers', () => {
 			'HU-01 · Iniciar partida'
 		);
 		expect(cardLabel({ title: 'Fix login', storyId: null })).toBe('Fix login');
+	});
+});
+
+describe('labels', () => {
+	it('trims, lowercases and dedupes labels, dropping blanks', () => {
+		expect(parseLabels([' Bug ', 'bug', '', 'Needs-Info'])).toEqual({
+			ok: true,
+			data: { labels: ['bug', 'needs-info'] }
+		});
+	});
+
+	it('refuses commas and long labels', () => {
+		expect(parseLabels(['a,b']).ok).toBe(false);
+		expect(parseLabels(['x'.repeat(41)]).ok).toBe(false);
+		expect(parseLabels(['x'.repeat(40)]).ok).toBe(true);
+	});
+
+	it('reads the form field as labels separated by commas', () => {
+		const form = new FormData();
+		form.set('labels', 'bug, Ready-for-agent ,,');
+		expect(parseLabelsForm(form)).toEqual({
+			ok: true,
+			data: { labels: ['bug', 'ready-for-agent'] }
+		});
+		expect(parseLabelsForm(new FormData())).toEqual({ ok: true, data: { labels: [] } });
+	});
+
+	it('cleans a label filter', () => {
+		expect(labelKey(' Bug ')).toBe('bug');
+		expect(labelKey('  ')).toBeNull();
+		expect(labelKey(null)).toBeNull();
+	});
+});
+
+describe('findLoop', () => {
+	const links = new Map([
+		['b', ['a']],
+		['c', ['b']]
+	]);
+
+	it('finds a link that leads back to the card', () => {
+		expect(findLoop(links, 'a', ['c'])).toBe('c');
+		expect(findLoop(links, 'a', ['x', 'b'])).toBe('b');
+		expect(findLoop(links, 'a', ['a'])).toBe('a');
+	});
+
+	it('allows links that lead elsewhere', () => {
+		expect(findLoop(links, 'c', ['a', 'b'])).toBeNull();
+		expect(
+			findLoop(
+				new Map([
+					['x', ['y']],
+					['y', ['x']]
+				]),
+				'a',
+				['x']
+			)
+		).toBeNull();
+	});
+});
+
+describe('fullIndex', () => {
+	const all = ['a', 'b', 'c', 'd', 'e'];
+
+	it('drops before the shown card it landed on', () => {
+		expect(fullIndex(all, ['b', 'd'], 0)).toBe(1);
+		expect(fullIndex(all, ['b', 'd'], 1)).toBe(3);
+	});
+
+	it('drops after the last shown card, or at the end of an empty view', () => {
+		expect(fullIndex(all, ['b', 'd'], 2)).toBe(4);
+		expect(fullIndex(all, [], 0)).toBe(5);
 	});
 });

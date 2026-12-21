@@ -130,6 +130,10 @@ export const card = sqliteTable(
 		status: text('status'),
 		sideNote: text('side_note'),
 		criteria: text('criteria'),
+		// The card this one is part of (e.g. a ticket of a spec). Deleting the parent leaves it without one.
+		parentId: text('parent_id').references((): AnySQLiteColumn => card.id, {
+			onDelete: 'set null'
+		}),
 		position: integer('position').notNull().default(0),
 		createdAt: integer('created_at', { mode: 'timestamp' })
 			.notNull()
@@ -138,8 +142,58 @@ export const card = sqliteTable(
 	(t) => [index('card_column_idx').on(t.columnId)]
 );
 
+// A card's comments, oldest first, like message comments.
+export const cardComment = sqliteTable(
+	'card_comment',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		cardId: text('card_id')
+			.notNull()
+			.references(() => card.id, { onDelete: 'cascade' }),
+		// Markdown source.
+		body: text('body').notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.notNull()
+			.$defaultFn(() => new Date()),
+		updatedAt: integer('updated_at', { mode: 'timestamp' })
+	},
+	(t) => [index('card_comment_card_idx').on(t.cardId)]
+);
+
+// "card_id is blocked by blocker_id". Both cards are in the same project.
+export const cardBlocker = sqliteTable(
+	'card_blocker',
+	{
+		cardId: text('card_id')
+			.notNull()
+			.references(() => card.id, { onDelete: 'cascade' }),
+		blockerId: text('blocker_id')
+			.notNull()
+			.references(() => card.id, { onDelete: 'cascade' })
+	},
+	(t) => [
+		primaryKey({ columns: [t.cardId, t.blockerId] }),
+		index('card_blocker_blocker_idx').on(t.blockerId)
+	]
+);
+
+// Free-form labels, stored lowercase; a card has each one once.
+export const cardLabels = sqliteTable(
+	'card_label',
+	{
+		cardId: text('card_id')
+			.notNull()
+			.references(() => card.id, { onDelete: 'cascade' }),
+		name: text('name').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.cardId, t.name] })]
+);
+
 export type CardColumn = typeof cardColumn.$inferSelect;
 export type Card = typeof card.$inferSelect;
+export type CardComment = typeof cardComment.$inferSelect;
 
 // Message Board: a project has categories and messages, a message has comments.
 export const messageCategory = sqliteTable(

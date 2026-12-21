@@ -1,8 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { project } from './db/schema';
+import { eq, sql } from 'drizzle-orm';
+import { card, project } from './db/schema';
 import { createTestDb } from './db/test-db';
 import {
+	addCardComment,
 	createCard,
+	deleteCardComment,
+	getCardDetail,
+	projectLabels,
+	setCardLinks,
+	setLabels,
+	updateCardComment,
 	createColumn,
 	deleteCard,
 	deleteColumn,
@@ -146,5 +154,170 @@ describe('card table data layer', () => {
 		expect(renameColumn(db, otherProjectId, mine.id, { name: 'Hijack' })).toBe(false);
 		expect(deleteCard(db, otherProjectId, item.id)).toBe(false);
 		expect(titles('Triage')).toEqual(['Mine']);
+	});
+});
+
+describe('card labels, links and comments', () => {
+	let db: Db;
+	let projectId: string;
+	let otherProjectId: string;
+	let triage: string;
+	let done: string;
+
+	beforeEach(async () => {
+		db = await createTestDb();
+		projectId = db.insert(project).values({ name: 'Website' }).returning().get().id;
+		otherProjectId = db.insert(project).values({ name: 'Garden' }).returning().get().id;
+		ensureBoard(db, projectId);
+		ensureBoard(db, otherProjectId);
+		const board = getBoard(db, projectId);
+		triage = board.find((c) => c.kind === 'triage')!.id;
+		done = board.find((c) => c.kind === 'done')!.id;
+	});
+
+	const add = (title: string, storyId: string | null = null) =>
+		createCard(db, projectId, triage, { ...blank, title, storyId })!;
+	const cardsOf = (label?: string) => getBoard(db, projectId, { label }).flatMap((c) => c.cards);
+
+	it('keeps labels per card and filters the board by one', () => {
+		const a = add('Login bug');
+		const b = add('Export');
+		expect(setLabels(db, projectId, a.id, ['bug', 'needs-info'])).toBe(true);
+		setLabels(db, projectId, b.id, ['enhancement']);
+
+		expect(cardsOf().map((c) => [c.title, c.labels])).toEqual([
+			['Login bug', ['bug', 'needs-info']],
+			['Export', ['enhancement']]
+		]);
+		expect(cardsOf('bug').map((c) => c.title)).toEqual(['Login bug']);
+		// Every column still shows when filtering.
+		expect(getBoard(db, projectId, { label: 'nothing' }).map((c) => c.cards.length)).toEqual([
+			0, 0, 0
+		]);
+		expect(projectLabels(db, projectId)).toEqual(['bug', 'enhancement', 'needs-info']);
+
+		setLabels(db, projectId, a.id, []);
+		expect(getCardDetail(db, projectId, a.id)!.labels).toEqual([]);
+		expect(setLabels(db, otherProjectId, b.id, ['hijack'])).toBe(false);
+	});
+
+	it('links a parent and its children', () => {
+		const spec = add('Spec', 'S-01');
+		const ticket = add('Ticket', 'T-01');
+		expect(setCardLinks(db, projectId, ticket.id, { parentId: spec.id })).toBeNull();
+
+		const detail = getCardDetail(db, projectId, ticket.id)!;
+		expect(detail.parent?.card.title).toBe('Spec');
+		expect(getCardDetail(db, projectId, spec.id)!.children.map((c) => c.card.title)).toEqual([
+			'Ticket'
+		]);
+
+		expect(setCardLinks(db, projectId, ticket.id, { parentId: null })).toBeNull();
+		expect(getCardDetail(db, projectId, ticket.id)!.parent).toBeNull();
+	});
+
+	it('refuses a parent that is itself, elsewhere, or makes a loop', () => {
+		const a = add('A');
+		const b = add('B');
+		const elsewhere = createCard(db, otherProjectId, getBoard(db, otherProjectId)[0].id, {
+			...blank,
+			title: 'Theirs'
+		})!;
+		expect(setCardLinks(db, projectId, a.id, { parentId: a.id })).toMatch(/own parent/);
+		expect(setCardLinks(db, projectId, a.id, { parentId: elsewhere.id })).toMatch(
+			/not in this project/
+		);
+		setCardLinks(db, projectId, b.id, { parentId: a.id });
+		expect(setCardLinks(db, projectId, a.id, { parentId: b.id })).toBe(
+			'"B" is already part of "A", so it can\'t be its parent.'
+		);
+		expect(getCardDetail(db, projectId, a.id)!.parent).toBeNull();
+	});
+
+	it('marks a card blocked until every blocker is in Done', () => {
+		const a = add('A');
+		const b = add('B');
+		const c = add('C');
+		expect(setCardLinks(db, projectId, c.id, { blockerIds: [a.id, b.id, a.id] })).toBeNull();
+
+		const blocked = () => cardsOf().find((x) => x.id === c.id)!;
+		expect(blocked().blockedBy.sort()).toEqual([a.id, b.id].sort());
+		expect(blocked().blocked).toBe(true);
+		expect(getCardDetail(db, projectId, a.id)!.blocking.map((x) => x.card.title)).toEqual(['C']);
+
+		moveCard(db, projectId, a.id, done, 0);
+		expect(blocked().blocked).toBe(true);
+		moveCard(db, projectId, b.id, done, 0);
+		expect(blocked().blocked).toBe(false);
+		const detail = getCardDetail(db, projectId, c.id)!;
+		expect(detail.blocked).toBe(false);
+		expect(detail.blockedBy.map((x) => x.open)).toEqual([false, false]);
+
+		setCardLinks(db, projectId, c.id, { blockerIds: [] });
+		expect(blocked().blockedBy).toEqual([]);
+	});
+
+	it('refuses blockers that are itself, elsewhere, or make a loop, and writes nothing then', () => {
+		const a = add('A');
+		const b = add('B');
+		const c = add('C');
+		setCardLinks(db, projectId, b.id, { blockerIds: [a.id] });
+		setCardLinks(db, projectId, c.id, { blockerIds: [b.id] });
+
+		expect(setCardLinks(db, projectId, a.id, { blockerIds: [a.id] })).toMatch(/block itself/);
+		expect(setCardLinks(db, projectId, a.id, { parentId: c.id, blockerIds: [c.id] })).toBe(
+			'"C" is already blocked by "A", so it can\'t block it.'
+		);
+		// The parent in the same call was not saved either.
+		expect(getCardDetail(db, projectId, a.id)!.parent).toBeNull();
+		expect(setCardLinks(db, otherProjectId, a.id, { blockerIds: [] })).toBe('Card not found.');
+	});
+
+	it('ignores a parent id whose card is gone (e.g. deleted on another computer)', () => {
+		const child = add('Child');
+		db.run(sql`pragma foreign_keys = off`);
+		db.update(card).set({ parentId: 'gone' }).where(eq(card.id, child.id)).run();
+		db.run(sql`pragma foreign_keys = on`);
+		expect(cardsOf()[0].parentId).toBeNull();
+		expect(getCardDetail(db, projectId, child.id)!.parent).toBeNull();
+	});
+
+	it('drops links with a deleted card and keeps its children', () => {
+		const parent = add('Parent');
+		const child = add('Child');
+		const blocker = add('Blocker');
+		setCardLinks(db, projectId, child.id, { parentId: parent.id, blockerIds: [blocker.id] });
+		setLabels(db, projectId, blocker.id, ['bug']);
+		addCardComment(db, projectId, blocker.id, 'Gone soon');
+
+		deleteCard(db, projectId, parent.id);
+		deleteCard(db, projectId, blocker.id);
+		// Cleared by deleteCard itself, not only the foreign key (db:push leaves it out).
+		expect(getCard(db, projectId, child.id)!.card.parentId).toBeNull();
+		const detail = getCardDetail(db, projectId, child.id)!;
+		expect(detail.parent).toBeNull();
+		expect(detail.blockedBy).toEqual([]);
+		expect(projectLabels(db, projectId)).toEqual([]);
+	});
+
+	it('keeps comments oldest first and only on cards of the project', () => {
+		const item = add('Card');
+		const first = addCardComment(db, projectId, item.id, 'First', new Date(1000))!;
+		addCardComment(db, projectId, item.id, 'Second', new Date(2000));
+		expect(addCardComment(db, otherProjectId, item.id, 'Nope')).toBeUndefined();
+		expect(getCardDetail(db, projectId, item.id)!.comments.map((c) => c.body)).toEqual([
+			'First',
+			'Second'
+		]);
+
+		expect(updateCardComment(db, otherProjectId, item.id, first.id, 'Hijack')).toBe(false);
+		expect(updateCardComment(db, projectId, item.id, first.id, 'First, edited')).toBe(true);
+		const edited = getCardDetail(db, projectId, item.id)!.comments[0];
+		expect(edited.body).toBe('First, edited');
+		expect(edited.updatedAt).not.toBeNull();
+
+		expect(deleteCardComment(db, otherProjectId, item.id, first.id)).toBe(false);
+		expect(deleteCardComment(db, projectId, item.id, first.id)).toBe(true);
+		expect(getCardDetail(db, projectId, item.id)!.comments.map((c) => c.body)).toEqual(['Second']);
 	});
 });

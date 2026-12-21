@@ -16,6 +16,7 @@ Records 0001–0008 were written on 2026-12-21 from choices made while building 
 | [0006](0006-desktop-node-host-and-tauri-window.md) | Desktop app: a Node host plus a small Tauri window   |
 | [0007](0007-version-history-from-github.md)        | Version history comes from GitHub, read by rules     |
 | [0008](0008-hey-built-on-the-fly.md)               | Hey! is computed on the fly, not stored              |
+| [0009](0009-card-table-is-the-issue-tracker.md)    | The Card Table is the issue tracker                  |
 
 New record: next number, a short kebab-case name, and the same four parts (Status, Context, Decision,
 Consequences).

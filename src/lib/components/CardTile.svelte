@@ -13,7 +13,8 @@
 		ondragstart,
 		ondragend
 	}: {
-		item: Card;
+		/** A card, with its labels and blocked state when shown on the board. */
+		item: Card & { labels?: string[]; blocked?: boolean };
 		projectId: string;
 		today: string;
 		done?: boolean;
@@ -36,8 +37,16 @@
 	</a>
 	{#if item.notes}<p class="notes muted">{item.notes}</p>{/if}
 	{#if item.sideNote}<p class="side-note" title={item.sideNote}>{item.sideNote}</p>{/if}
-	{#if item.status || criteria || item.dueOn}
+	{#if item.labels?.length}
+		<ul class="labels" aria-label="Labels">
+			{#each item.labels as label (label)}<li>{label}</li>{/each}
+		</ul>
+	{/if}
+	{#if item.blocked || item.status || criteria || item.dueOn}
 		<div class="meta">
+			{#if item.blocked}
+				<span class="blocked" title="Waiting on a card that isn't in Done yet">Blocked</span>
+			{/if}
 			{#if item.status}<span class="status" title={item.status}>{item.status}</span>{/if}
 			{#if criteria}
 				<span class="criteria muted" title="{criteria} acceptance criteria">{criteria} AC</span>
@@ -131,5 +140,29 @@
 	.criteria {
 		font-size: var(--step--1);
 		font-weight: 600;
+	}
+	.labels {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin: 6px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.labels li {
+		padding: 0 8px;
+		border: 1px solid var(--border-soft);
+		border-radius: 999px;
+		color: var(--muted);
+		font-size: var(--step--1);
+		font-weight: 600;
+	}
+	.blocked {
+		font-size: var(--step--1);
+		font-weight: 600;
+		padding: 1px 10px;
+		border-radius: 999px;
+		border: 1px solid currentColor;
+		color: var(--danger);
 	}
 </style>

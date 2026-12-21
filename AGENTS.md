@@ -88,12 +88,14 @@ project's settings answer with an error saying so.
 | `update_todo`          | Change title, notes or due date (`null` clears)                       |
 | `complete_todo`        | Check off or reopen a to-do                                           |
 | `move_on_hill`         | Set a list's hill chart position (0–50 figuring out, 50–100 doing it) |
-| `get_card_table`       | Kanban columns with their cards and story fields                      |
+| `get_card_table`       | Columns with cards, story fields, labels and links; filter by label   |
+| `get_card`             | One card as an issue: column, labels, parent, blockers, comments      |
 | `add_column`           | New column of your own (a workflow step or a story map activity)      |
 | `update_column`        | Rename a column, or move one of your own columns                      |
-| `add_card`             | New card, in Triage unless a column is named                          |
-| `update_card`          | Change title, notes, due date or story fields (`null` clears)         |
+| `add_card`             | New card in Triage (or a named column), with labels and links         |
+| `update_card`          | Change any field, labels or links (`null` clears)                     |
 | `move_card`            | Move a card to a column, e.g. "In progress" or "done"                 |
+| `comment_on_card`      | Add a comment to a card (progress, a question, why it was closed)     |
 | `list_messages`        | Message board posts and categories                                    |
 | `read_message`         | A post with its comments                                              |
 | `post_message`         | New post (Markdown), e.g. a status update or release notes            |
@@ -128,6 +130,22 @@ per activity (e.g. "Sign up", "Configure", "Play", "Finish", made with
 
 Stories are not ticked off: keep them in their activity column and update the
 status note instead.
+
+### Cards as issues
+
+Cards double as an issue tracker for agent workflows (specs, tickets, triage):
+
+- `get_card` reads one card by id or story id with everything around it:
+  labels, parent and children, blockers and the cards it blocks, and comments.
+- `comment_on_card` adds a comment. Use it for progress and decisions instead of
+  rewriting `notes`, which `update_card` replaces whole.
+- `labels` are free-form (`bug`, `needs-info`, `ready-for-agent`…), stored
+  lowercase. `get_card_table` takes a `label` to show only those cards, so one
+  board can hold a story map and triage at once.
+- `parent` links a card to the card it is part of (a ticket to its spec).
+  `blockedBy` lists the cards it waits for; a blocker is open until it is in
+  Done, and a card with an open blocker shows `blocked: true`. Links stay in one
+  project and can't loop.
 
 ### Working agreement for agents
 

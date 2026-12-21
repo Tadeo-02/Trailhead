@@ -27,4 +27,12 @@ and `start.js` runs it through `tsx`.
 - A tool's description is written for a model: what it does, when to use it, and what each field means
   (`.describe()` on every field).
 - `get_project_overview` is the one "read this first" brief. A feature that matters at a glance gets a line there.
+- `get_card` reads one card by id or story id: its fields, column, labels, parent, children, blockers (each with
+  its column and whether it is open), the cards it blocks, and its comments. Agents use it instead of searching
+  `get_card_table` for one card.
+- `get_card_table` cards also carry `labels`, `parentId`, `blockedBy` (card ids) and `blocked` (true when a
+  blocker is open). It takes an optional `label`: every column still shows, with only the cards that have it.
+- `add_card` and `update_card` take `labels` (the whole set; `[]` clears), `parent` (a card id or story id;
+  `null` clears) and `blockedBy` (the whole list of card ids or story ids; `[]` clears). Leaving one out keeps it.
+- `comment_on_card` adds a comment to a card. There is no tool to edit or delete one.
 - Every new or changed tool gets a test in `src/mcp/server.spec.ts` and its row in the table in `AGENTS.md`.
