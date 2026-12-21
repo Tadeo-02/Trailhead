@@ -11,6 +11,7 @@ import {
 	parseToolsForm,
 	type ProjectStore
 } from './project-store';
+import { placeHill } from './project-actions';
 
 // drizzle-kit's bundled types pull in drivers we don't install, so describe the two calls we use.
 const kit = drizzleKit as unknown as {
@@ -179,6 +180,16 @@ describe('project store', () => {
 		store.setHillPlacement(p.id, 'hidden');
 		expect(store.getProject(p.id)!.hillPlacement).toBe('hidden');
 		expect(store.setHillPlacement('missing', 'top')).toBe(false);
+	});
+
+	it('saves the hill placement from the arrange form', () => {
+		const p = store.createProject({ name: 'Hilly', description: null });
+		expect(placeHill(store, p.id, form([['placement', 'hidden']]))).toEqual({
+			placeHill: { placement: 'hidden' }
+		});
+		expect(store.getProject(p.id)!.hillPlacement).toBe('hidden');
+		expect(placeHill(store, p.id, form([['placement', 'left']]))).toMatchObject({ status: 400 });
+		expect(() => placeHill(store, 'missing', form([['placement', 'top']]))).toThrow();
 	});
 
 	it('saves and clears project dates', () => {

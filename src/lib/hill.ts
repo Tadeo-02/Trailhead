@@ -41,6 +41,20 @@ export function parseHillPlacement(raw: FormDataEntryValue | null): HillPlacemen
 	return HILL_PLACEMENTS.find((p) => p === raw) ?? null;
 }
 
+/** The buttons arrange mode offers for the hill chart: every placement but the current one. */
+export function hillChoices(current: HillPlacement): { value: HillPlacement; label: string }[] {
+	const show = current === 'hidden' ? 'Show' : 'Move';
+	const labels: Record<HillPlacement, string> = {
+		top: `${show} above tools`,
+		bottom: `${show} below tools`,
+		hidden: 'Hide'
+	};
+	return HILL_PLACEMENTS.filter((p) => p !== current).map((value) => ({
+		value,
+		label: labels[value]
+	}));
+}
+
 /** A saved placement; anything unknown counts as the default, 'top'. */
 export function hillPlacementOf(saved: string | null | undefined): HillPlacement {
 	return HILL_PLACEMENTS.find((p) => p === saved) ?? 'top';

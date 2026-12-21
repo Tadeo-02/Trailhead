@@ -7,7 +7,7 @@
 	import HillChart from '#lib/components/HillChart.svelte';
 	import PinButton from '#lib/components/PinButton.svelte';
 	import ToolSketch from '#lib/components/ToolSketch.svelte';
-	import { hillPlacementOf } from '#lib/hill.ts';
+	import { hillChoices, hillPlacementOf } from '#lib/hill.ts';
 	import { spanLabel } from '#lib/lineup.ts';
 	import { localIsoDate } from '#lib/todos.ts';
 	import type { ToolKey } from '#lib/tools.ts';
@@ -136,19 +136,9 @@
 		bind:this={hillForm}
 		class="hill-place"
 	>
-		{#if placement !== 'top'}
-			<button class="btn" name="placement" value="top">
-				{placement === 'hidden' ? 'Show above tools' : 'Move above tools'}
-			</button>
-		{/if}
-		{#if placement !== 'bottom'}
-			<button class="btn" name="placement" value="bottom">
-				{placement === 'hidden' ? 'Show below tools' : 'Move below tools'}
-			</button>
-		{/if}
-		{#if placement !== 'hidden'}
-			<button class="btn" name="placement" value="hidden">Hide</button>
-		{/if}
+		{#each hillChoices(placement) as choice (choice.value)}
+			<button class="btn" name="placement" value={choice.value}>{choice.label}</button>
+		{/each}
 	</form>
 {/snippet}
 

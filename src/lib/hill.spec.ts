@@ -4,6 +4,7 @@ import {
 	describeMove,
 	hillHeight,
 	hillPlacementOf,
+	hillChoices,
 	hillPhase,
 	hillPoint,
 	parseHillPlacement,
@@ -20,6 +21,18 @@ describe('hill placement', () => {
 		expect(parseHillPlacement('hidden')).toBe('hidden');
 		expect(parseHillPlacement('sideways')).toBeNull();
 		expect(parseHillPlacement(null)).toBeNull();
+	});
+
+	it('offers every placement but the current one', () => {
+		expect(hillChoices('top')).toEqual([
+			{ value: 'bottom', label: 'Move below tools' },
+			{ value: 'hidden', label: 'Hide' }
+		]);
+		expect(hillChoices('bottom').map((c) => c.label)).toEqual(['Move above tools', 'Hide']);
+		expect(hillChoices('hidden').map((c) => c.label)).toEqual([
+			'Show above tools',
+			'Show below tools'
+		]);
 	});
 
 	it('treats an unknown saved placement as top', () => {
