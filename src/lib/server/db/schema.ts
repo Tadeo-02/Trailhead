@@ -476,3 +476,31 @@ export type HistorySource = typeof historySource.$inferSelect;
 export type HistoryPull = typeof historyPull.$inferSelect;
 export type HistoryCommit = typeof historyCommit.$inferSelect;
 export type HistoryRelease = typeof historyRelease.$inferSelect;
+
+// --- Online sync ------------------------------------------------------------
+// The app always reads and writes this local file. When SYNC_URL is set,
+// triggers (installed by src/lib/server/sync/triggers.ts) note every changed
+// row here, and a background job copies them to the online database and pulls
+// in changes from other computers (src/lib/server/sync/engine.ts).
+
+/** One row per synced table row: its latest version and whether it still needs pushing. */
+export const syncRow = sqliteTable(
+	'sync_row',
+	{
+		table: text('tbl').notNull(),
+		// The row's primary key as a JSON array, e.g. ["<uuid>"].
+		key: text('pk').notNull(),
+		// Milliseconds since 1970 of the last change; the newer version wins a conflict.
+		version: integer('version').notNull(),
+		deleted: integer('deleted', { mode: 'boolean' }).notNull().default(false),
+		// Changed here and not yet pushed.
+		dirty: integer('dirty', { mode: 'boolean' }).notNull().default(true)
+	},
+	(t) => [primaryKey({ columns: [t.table, t.key] }), index('sync_row_dirty_idx').on(t.dirty)]
+);
+
+/** Sync bookkeeping as key/value pairs: device id, pull cursor, last result. */
+export const syncState = sqliteTable('sync_state', {
+	key: text('key').primaryKey(),
+	value: text('value').notNull()
+});

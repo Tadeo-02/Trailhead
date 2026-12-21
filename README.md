@@ -74,6 +74,56 @@ node build
 
 Version history reads a project's linked GitHub repository through the GitHub API. Public repositories need nothing more, within GitHub's limit of 60 requests an hour (a first sync takes a handful, later ones three or four). For private repositories, or more headroom, put a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read access to the repository's contents, pull requests and metadata in `.env` as `GITHUB_TOKEN`.
 
+## Online sync
+
+Trailhead always reads and writes the SQLite file on your computer, so it stays instant. Optionally it can also keep a copy in an online [Turso](https://turso.tech) database (hosted SQLite, free plan): every minute it sends the rows you changed and brings in rows changed on your other computers. If the same row was edited on two computers between syncs, the most recent edit wins. With no `SYNC_URL` set, nothing leaves your computer.
+
+How it works: SQLite triggers note every changed row in a `sync_row` table, and a background job in the app (`src/lib/server/sync/`) pushes those rows and pulls the rest. The header shows a **Sync** link with the last result once it's on, and `/sync` has a **Sync now** button.
+
+Docs & Files uploads are files on disk, not database rows, so they don't sync yet: their entries show up on the other computer, but the file itself has to be copied by hand for now.
+
+### Set it up
+
+1. Create a database and a token, either in the [Turso dashboard](https://app.turso.tech) or with the Turso CLI. On Arch (the installer is a bash script, so this works from fish too):
+
+   ```sh
+   curl -sSfL https://get.tur.so/install.sh | bash
+   turso auth signup        # or: turso auth login
+   turso db create trailhead
+   turso db show trailhead --url
+   turso db tokens create trailhead
+   ```
+
+   On Windows the CLI needs WSL, so use the dashboard instead: create a database, copy its URL (`libsql://…`) and create a token.
+
+2. Put both in `.env` on every computer (the same values on each):
+
+   ```sh
+   SYNC_URL=libsql://trailhead-<you>.turso.io
+   SYNC_TOKEN=<the token>
+   ```
+
+3. Run `npm run db:push` (it adds the two `sync_*` tables), then restart Trailhead (`npm run app`, or `npm run update` which does both).
+
+### First sync with two computers
+
+The first sync merges both databases, so a project that exists on both computers would show up twice. Start from the computer that has your data, and let the other one begin empty:
+
+1. On the computer with your data, do the setup above and start Trailhead. Wait until the header says **Synced**.
+2. On the other computer, stop Trailhead and move its database out of the way instead of deleting it. On Arch (fish or bash):
+
+   ```sh
+   mv ~/.local/share/trailhead/trailhead.db ~/.local/share/trailhead/trailhead.db.before-sync
+   ```
+
+   On Windows (PowerShell):
+
+   ```powershell
+   Move-Item "$env:LOCALAPPDATA\Trailhead\trailhead.db" "$env:LOCALAPPDATA\Trailhead\trailhead.db.before-sync"
+   ```
+
+   (If `DATABASE_URL` in `.env` points somewhere else, move that file.) Then set the same `.env` values, run `npm run db:push` to create a fresh database, and start Trailhead. It downloads everything on its first sync.
+
 ## Desktop app
 
 Once the dev setup above works, install Trailhead as an app so you can start it from your app launcher (Omarchy's menu, KDE's launcher) or the Start Menu, with no terminal:
@@ -186,6 +236,7 @@ GitHub Actions runs lint, type check, tests with coverage and the build on every
 - `desktop/` — the desktop launcher: background host, tray icon, shortcut, `npm run update`
 - `desktop/shell/` — the Tauri app window (Rust), see its [README](desktop/shell/README.md)
 - `src/lib/server/db/` — Drizzle client and schema
+- `src/lib/server/sync/` — online sync: change-tracking triggers, the push/pull job, the Turso connection
 - `src/routes/` — pages and endpoints
 - `src/lib/` — shared code (`*.spec.ts` files are unit tests)
 - `src/lib/tools.ts` — the catalog of project tools (to-dos, message board, chat…)
@@ -199,6 +250,7 @@ GitHub Actions runs lint, type check, tests with coverage and the build on every
 | ------------------------- | ------------------------------------------- |
 | `/`                       | Home: pinned projects, then all projects    |
 | `/lineup`                 | All projects on a 12-week timeline          |
+| `/sync`                   | Online sync status and Sync now             |
 | `/projects/new`           | Create a project and pick its tools         |
 | `/projects/[id]`          | Project page with its switched-on tools     |
 | `/projects/[id]/settings` | Rename, switch tools on/off, delete         |

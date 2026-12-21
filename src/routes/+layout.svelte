@@ -19,6 +19,16 @@
 		<nav>
 			<a href={resolve('/')}>Home</a>
 			<a href={resolve('/lineup')}>Lineup</a>
+			{#if data.sync.health !== 'off'}
+				<a
+					class="sync"
+					href={resolve('/sync')}
+					title={data.sync.label}
+					data-health={data.sync.health}
+				>
+					<span class="dot" aria-hidden="true"></span>Sync
+				</a>
+			{/if}
 			<HeyMenu {...data.hey} />
 			<a class="btn primary" href={resolve('/projects/new')}>New project</a>
 		</nav>
@@ -59,6 +69,23 @@
 	}
 	nav > a:not(.btn):hover {
 		color: var(--text);
+	}
+	.sync {
+		display: inline-flex;
+		align-items: center;
+		gap: calc(var(--space) * 0.75);
+	}
+	.dot {
+		width: calc(var(--space) * 0.75);
+		height: calc(var(--space) * 0.75);
+		border-radius: 999px;
+		background: var(--success);
+	}
+	[data-health='pending'] .dot {
+		background: var(--muted);
+	}
+	[data-health='error'] .dot {
+		background: var(--danger);
 	}
 	main {
 		padding-top: calc(var(--space) * 5);
