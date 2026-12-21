@@ -212,13 +212,8 @@ function applyOne(client: Database, t: TableInfo, c: RemoteChange) {
 				? `UPDATE SET ${rest.map((col) => `${q(col)} = excluded.${q(col)}`).join(', ')}`
 				: 'NOTHING'
 		}`;
-	client.prepare(sql).run(...columns.map((col) => toSqlite(c.data![col])));
-}
-
-function toSqlite(value: unknown) {
-	if (typeof value === 'boolean') return value ? 1 : 0;
-	if (value !== null && typeof value === 'object') return JSON.stringify(value);
-	return value;
+	// Values were read from SQLite on the other computer, so they're already numbers, text or null.
+	client.prepare(sql).run(...columns.map((col) => c.data![col]));
 }
 
 function isConstraintError(error: unknown) {
