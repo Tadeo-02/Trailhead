@@ -70,6 +70,13 @@ Story cards show their story id in small bold `--tool` text above the title,
 a side note with a 2px `--pin` left rule, and a `--success` outlined pill for
 the status note next to the "n AC" count and the due date.
 
+Labels are quiet `--border-soft` pills with `--muted` text under the card
+text; the board's label filter uses the same pills, the chosen one in
+`--accent`. A blocked card gets a `--danger` outlined "Blocked" pill. On the
+card page, links sit in a Links panel (Part of, Parts, Blocked by, Blocks),
+with blockers already in Done struck through, and comments use the same
+thread as the Message Board (`CommentThread.svelte`).
+
 ## Illustrations
 
 `src/lib/components/ToolSketch.svelte` draws each tool in a 200×200 box

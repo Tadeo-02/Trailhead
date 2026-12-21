@@ -21,6 +21,7 @@
 	let dropAt = $state<{ columnId: string; index: number } | null>(null);
 	let moveFailed = $state(false);
 
+	const boardHref = $derived(resolve('/projects/[id]/cards', { id: data.project.id }));
 	const customCount = $derived(columns.filter((c) => c.kind === 'custom').length);
 	const columnErrors = $derived(
 		form?.createColumn && 'errors' in form.createColumn ? form.createColumn.errors : undefined
@@ -101,6 +102,7 @@
 		body.set('cardId', cardId);
 		body.set('columnId', columnId);
 		body.set('index', String(index));
+		if (data.label) body.set('label', data.label);
 		try {
 			const response = await fetch('?/moveCard', {
 				method: 'POST',
@@ -129,6 +131,22 @@
 	<p class="muted">
 		New cards land in Triage. Drag them across as they move along, or park them in Not now.
 	</p>
+	{#if data.labels.length > 0 || data.label}
+		<nav class="labels" aria-label="Show cards with a label">
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			<a class="label" class:on={!data.label} href={boardHref}>All cards</a>
+			{#each data.labels as label (label)}
+				<a
+					class="label"
+					class:on={data.label === label}
+					href="{boardHref}?label={encodeURIComponent(label)}"
+				>
+					{label}
+				</a>
+			{/each}
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</nav>
+	{/if}
 	{#if moveFailed}<p class="error" role="alert">
 			That move didn't save. The board is back as it was.
 		</p>{/if}
@@ -324,6 +342,29 @@
 	}
 	header p {
 		margin: var(--space) 0 0;
+	}
+	.labels {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: calc(var(--space) * 2);
+	}
+	.label {
+		padding: 1px 10px;
+		border: 1px solid var(--border-soft);
+		border-radius: 999px;
+		color: var(--muted);
+		font-size: var(--step--1);
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.label:hover {
+		border-color: var(--muted);
+		color: var(--text);
+	}
+	.label.on {
+		border-color: var(--accent);
+		color: var(--accent);
 	}
 
 	/* The board breaks out of the page width and scrolls sideways, starting in line with the page. */

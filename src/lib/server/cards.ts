@@ -1,9 +1,20 @@
 import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './db/schema';
-import { card, cardColumn, type Card, type CardColumn } from './db/schema';
+import {
+	card,
+	cardBlocker,
+	cardColumn,
+	cardComment,
+	cardLabels,
+	type Card,
+	type CardColumn,
+	type CardComment
+} from './db/schema';
 import {
 	BUILT_IN_COLUMNS,
+	cardLabel,
+	findLoop,
 	moveId,
 	sortColumns,
 	type CardInput,
@@ -12,8 +23,16 @@ import {
 
 export type Db = BetterSQLite3Database<typeof schema>;
 
+/** A card on the board, with its labels and the ids of the cards it is blocked by. */
+export interface BoardCard extends Card {
+	labels: string[];
+	blockedBy: string[];
+	/** True while one of its blockers is not in Done. */
+	blocked: boolean;
+}
+
 export interface ColumnWithCards extends CardColumn {
-	cards: Card[];
+	cards: BoardCard[];
 }
 
 function columnsOf(db: Db, projectId: string): CardColumn[] {
@@ -30,8 +49,15 @@ export function ensureBoard(db: Db, projectId: string): void {
 		.run();
 }
 
-/** Every column of a project's board, left to right, each with its cards in order. */
-export function getBoard(db: Db, projectId: string): ColumnWithCards[] {
+/**
+ * Every column of a project's board, left to right, each with its cards in order.
+ * With a label, every column still shows, holding only the cards that have it.
+ */
+export function getBoard(
+	db: Db,
+	projectId: string,
+	filter: { label?: string | null } = {}
+): ColumnWithCards[] {
 	const columns = columnsOf(db, projectId);
 	if (columns.length === 0) return [];
 	const cards = db
@@ -45,10 +71,61 @@ export function getBoard(db: Db, projectId: string): ColumnWithCards[] {
 		)
 		.orderBy(asc(card.position), asc(card.createdAt))
 		.all();
+	const ids = cards.map((c) => c.id);
+	const labels = groupBy(
+		ids.length === 0
+			? []
+			: db
+					.select()
+					.from(cardLabels)
+					.where(inArray(cardLabels.cardId, ids))
+					.orderBy(asc(cardLabels.name))
+					.all(),
+		(l) => l.cardId,
+		(l) => l.name
+	);
+	const blockers = groupBy(
+		ids.length === 0
+			? []
+			: db.select().from(cardBlocker).where(inArray(cardBlocker.cardId, ids)).all(),
+		(b) => b.cardId,
+		(b) => b.blockerId
+	);
+	const kindOf = new Map(columns.map((c) => [c.id, c.kind]));
+	const doneIds = new Set(cards.filter((c) => kindOf.get(c.columnId) === 'done').map((c) => c.id));
+	const known = new Set(ids);
+	const boardCards: BoardCard[] = cards.map((c) => {
+		const blockedBy = blockers.get(c.id) ?? [];
+		return {
+			...c,
+			// A parent deleted on another computer can leave a dangling id behind after a sync.
+			parentId: c.parentId && known.has(c.parentId) ? c.parentId : null,
+			labels: labels.get(c.id) ?? [],
+			blockedBy,
+			blocked: blockedBy.some((id) => !doneIds.has(id))
+		};
+	});
+	const shown = filter.label
+		? boardCards.filter((c) => c.labels.includes(filter.label!))
+		: boardCards;
 	return columns.map((column) => ({
 		...column,
-		cards: cards.filter((c) => c.columnId === column.id)
+		cards: shown.filter((c) => c.columnId === column.id)
 	}));
+}
+
+function groupBy<T>(
+	rows: T[],
+	key: (row: T) => string,
+	value: (row: T) => string
+): Map<string, string[]> {
+	const out = new Map<string, string[]>();
+	for (const row of rows) {
+		const list = out.get(key(row));
+		if (list) list.push(value(row));
+		else out.set(key(row), [value(row)]);
+	}
+	return out;
 }
 
 function getColumn(db: Db, projectId: string, columnId: string): CardColumn | undefined {
@@ -184,15 +261,30 @@ export function getCard(db: Db, projectId: string, cardId: string): CardWithColu
 		.get();
 }
 
-export function updateCard(db: Db, projectId: string, cardId: string, input: CardInput): boolean {
+/** Save a card's fields and, when given, replace its labels too, in one transaction. */
+export function updateCard(
+	db: Db,
+	projectId: string,
+	cardId: string,
+	input: CardInput,
+	labels?: string[]
+): boolean {
 	if (!getCard(db, projectId, cardId)) return false;
-	db.update(card).set(input).where(eq(card.id, cardId)).run();
+	db.transaction((tx) => {
+		tx.update(card).set(input).where(eq(card.id, cardId)).run();
+		if (labels) writeLabels(tx, cardId, labels);
+	});
 	return true;
 }
 
 export function deleteCard(db: Db, projectId: string, cardId: string): boolean {
 	if (!getCard(db, projectId, cardId)) return false;
-	db.delete(card).where(eq(card.id, cardId)).run();
+	db.transaction((tx) => {
+		// db:push adds card.parent_id without its foreign key on an existing database,
+		// so children are let go here rather than by "on delete set null".
+		tx.update(card).set({ parentId: null }).where(eq(card.parentId, cardId)).run();
+		tx.delete(card).where(eq(card.id, cardId)).run();
+	});
 	return true;
 }
 
@@ -231,4 +323,232 @@ export function moveCard(
 		}
 	});
 	return true;
+}
+
+// ---- Labels ----
+
+/** Replace a card's labels (already cleaned by parseLabels). */
+export function setLabels(db: Db, projectId: string, cardId: string, labels: string[]): boolean {
+	if (!getCard(db, projectId, cardId)) return false;
+	db.transaction((tx) => writeLabels(tx, cardId, labels));
+	return true;
+}
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+function writeLabels(tx: Tx, cardId: string, labels: string[]) {
+	tx.delete(cardLabels).where(eq(cardLabels.cardId, cardId)).run();
+	if (labels.length > 0)
+		tx.insert(cardLabels)
+			.values(labels.map((name) => ({ cardId, name })))
+			.run();
+}
+
+/** Every label used on a project's cards, A to Z. */
+export function projectLabels(db: Db, projectId: string): string[] {
+	return db
+		.selectDistinct({ name: cardLabels.name })
+		.from(cardLabels)
+		.innerJoin(card, eq(cardLabels.cardId, card.id))
+		.innerJoin(cardColumn, eq(card.columnId, cardColumn.id))
+		.where(eq(cardColumn.projectId, projectId))
+		.orderBy(asc(cardLabels.name))
+		.all()
+		.map((r) => r.name);
+}
+
+// ---- Links ----
+
+export interface CardLinks {
+	/** The parent card's id; null clears it, undefined keeps it. */
+	parentId?: string | null;
+	/** The whole list of blocker ids; undefined keeps it. */
+	blockerIds?: string[];
+}
+
+/**
+ * Set a card's parent and blockers. Every linked card must be in the same project, and
+ * no link may point a card at itself or make a loop. Returns a message saying what is
+ * wrong (and writes nothing), or null once saved.
+ */
+export function setCardLinks(
+	db: Db,
+	projectId: string,
+	cardId: string,
+	links: CardLinks
+): string | null {
+	const found = getCard(db, projectId, cardId);
+	if (!found) return 'Card not found.';
+	const cards = new Map(
+		db
+			.select({ card })
+			.from(card)
+			.innerJoin(cardColumn, eq(card.columnId, cardColumn.id))
+			.where(eq(cardColumn.projectId, projectId))
+			.all()
+			.map(({ card: c }) => [c.id, c])
+	);
+	const name = (id: string) => `"${cardLabel(cards.get(id)!)}"`;
+
+	const { parentId } = links;
+	if (parentId) {
+		if (!cards.has(parentId)) return 'The parent card is not in this project.';
+		if (parentId === cardId) return "A card can't be its own parent.";
+		const parents = new Map([...cards.values()].map((c) => [c.id, c.parentId ? [c.parentId] : []]));
+		if (findLoop(parents, cardId, [parentId]))
+			return `${name(parentId)} is already part of ${name(cardId)}, so it can't be its parent.`;
+	}
+
+	const blockerIds = links.blockerIds && [...new Set(links.blockerIds)];
+	if (blockerIds) {
+		if (blockerIds.some((id) => !cards.has(id))) return 'A blocker card is not in this project.';
+		if (blockerIds.includes(cardId)) return "A card can't block itself.";
+		const edges = db
+			.select()
+			.from(cardBlocker)
+			.where(inArray(cardBlocker.cardId, [...cards.keys()]))
+			.all();
+		const blockedBy = new Map<string, string[]>();
+		for (const e of edges)
+			blockedBy.set(e.cardId, [...(blockedBy.get(e.cardId) ?? []), e.blockerId]);
+		const loop = findLoop(blockedBy, cardId, blockerIds);
+		if (loop) return `${name(loop)} is already blocked by ${name(cardId)}, so it can't block it.`;
+	}
+
+	db.transaction((tx) => {
+		if (parentId !== undefined) tx.update(card).set({ parentId }).where(eq(card.id, cardId)).run();
+		if (blockerIds) {
+			tx.delete(cardBlocker).where(eq(cardBlocker.cardId, cardId)).run();
+			if (blockerIds.length > 0)
+				tx.insert(cardBlocker)
+					.values(blockerIds.map((blockerId) => ({ cardId, blockerId })))
+					.run();
+		}
+	});
+	return null;
+}
+
+export interface LinkedCard extends CardWithColumn {
+	/** For a blocker: true until its card is in Done. */
+	open: boolean;
+}
+
+export interface CardDetail extends CardWithColumn {
+	labels: string[];
+	parent: LinkedCard | null;
+	children: LinkedCard[];
+	blockedBy: LinkedCard[];
+	/** The cards this one blocks. */
+	blocking: LinkedCard[];
+	blocked: boolean;
+	comments: CardComment[];
+}
+
+/** One card with everything around it: labels, links and comments. Only if it is in the project. */
+export function getCardDetail(db: Db, projectId: string, cardId: string): CardDetail | undefined {
+	const found = getCard(db, projectId, cardId);
+	if (!found) return undefined;
+	const linked = (rows: CardWithColumn[]): LinkedCard[] =>
+		rows.map((r) => ({ ...r, open: r.column.kind !== 'done' }));
+	const inProject = eq(cardColumn.projectId, projectId);
+
+	const parent = found.card.parentId ? getCard(db, projectId, found.card.parentId) : undefined;
+	const children = db
+		.select({ card, column: cardColumn })
+		.from(card)
+		.innerJoin(cardColumn, eq(card.columnId, cardColumn.id))
+		.where(and(eq(card.parentId, cardId), inProject))
+		.orderBy(asc(card.createdAt))
+		.all();
+	const blockedBy = db
+		.select({ card, column: cardColumn })
+		.from(cardBlocker)
+		.innerJoin(card, eq(cardBlocker.blockerId, card.id))
+		.innerJoin(cardColumn, eq(card.columnId, cardColumn.id))
+		.where(and(eq(cardBlocker.cardId, cardId), inProject))
+		.orderBy(asc(card.createdAt))
+		.all();
+	const blocking = db
+		.select({ card, column: cardColumn })
+		.from(cardBlocker)
+		.innerJoin(card, eq(cardBlocker.cardId, card.id))
+		.innerJoin(cardColumn, eq(card.columnId, cardColumn.id))
+		.where(and(eq(cardBlocker.blockerId, cardId), inProject))
+		.orderBy(asc(card.createdAt))
+		.all();
+	const labels = db
+		.select({ name: cardLabels.name })
+		.from(cardLabels)
+		.where(eq(cardLabels.cardId, cardId))
+		.orderBy(asc(cardLabels.name))
+		.all()
+		.map((r) => r.name);
+	const comments = db
+		.select()
+		.from(cardComment)
+		.where(eq(cardComment.cardId, cardId))
+		.orderBy(asc(cardComment.createdAt), asc(cardComment.id))
+		.all();
+	const blockers = linked(blockedBy);
+	return {
+		...found,
+		labels,
+		parent: parent ? linked([parent])[0] : null,
+		children: linked(children),
+		blockedBy: blockers,
+		blocking: linked(blocking),
+		blocked: blockers.some((b) => b.open),
+		comments
+	};
+}
+
+// ---- Comments ----
+
+export function addCardComment(
+	db: Db,
+	projectId: string,
+	cardId: string,
+	body: string,
+	now: Date = new Date()
+): CardComment | undefined {
+	if (!getCard(db, projectId, cardId)) return undefined;
+	return db.insert(cardComment).values({ cardId, body, createdAt: now }).returning().get();
+}
+
+/** Where-clause for a comment that sits on a card of the project. */
+function commentInProject(projectId: string, cardId: string, commentId: string) {
+	return and(
+		eq(cardComment.id, commentId),
+		eq(cardComment.cardId, cardId),
+		sql`exists (select 1 from ${card} inner join ${cardColumn} on ${cardColumn.id} = ${card.columnId} where ${card.id} = ${cardComment.cardId} and ${cardColumn.projectId} = ${projectId})`
+	);
+}
+
+export function updateCardComment(
+	db: Db,
+	projectId: string,
+	cardId: string,
+	commentId: string,
+	body: string,
+	now: Date = new Date()
+): boolean {
+	const result = db
+		.update(cardComment)
+		.set({ body, updatedAt: now })
+		.where(commentInProject(projectId, cardId, commentId))
+		.run();
+	return result.changes > 0;
+}
+
+export function deleteCardComment(
+	db: Db,
+	projectId: string,
+	cardId: string,
+	commentId: string
+): boolean {
+	const result = db
+		.delete(cardComment)
+		.where(commentInProject(projectId, cardId, commentId))
+		.run();
+	return result.changes > 0;
 }

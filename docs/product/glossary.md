@@ -12,6 +12,8 @@
 | Custom column   | A Card Table column the owner or an agent made: a workflow step or a story map activity.    |
 | Story map       | A Card Table used for user stories: one column per activity, one card per story.            |
 | Story id        | Short id on a story card, such as `HU-01`. Cards can be found by it.                        |
+| Label           | A free-form tag on a card, such as `bug` or `ready-for-agent`; the board filters by one.    |
+| Blocker         | A card another card is blocked by. It is open until it is in Done.                          |
 | AC              | Acceptance criterion of a story card, numbered AC-1, AC-2… by the app.                      |
 | Milestone       | An all-day Schedule entry that marks a point to reach; shows on the Lineup.                 |
 | Check-in        | A recurring question. Each day it is asked is a round, with at most one answer.             |

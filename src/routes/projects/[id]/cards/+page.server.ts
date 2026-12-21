@@ -4,20 +4,15 @@ import {
 	createCard,
 	createColumn,
 	deleteColumn,
-	ensureBoard,
-	getBoard,
-	moveCard,
 	renameColumn,
 	shiftColumn
 } from '#lib/server/cards.ts';
+import { boardPage, moveCardAction } from '#lib/server/card-actions.ts';
 import { formText } from '#lib/server/projects.ts';
 import { parseCardForm, parseColumnForm } from '#lib/cards.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params }) => {
-	ensureBoard(db, params.id);
-	return { columns: getBoard(db, params.id) };
-};
+export const load: PageServerLoad = ({ params, url }) => boardPage(db, params.id, url);
 
 export const actions: Actions = {
 	addCard: async ({ request, params }) => {
@@ -28,20 +23,7 @@ export const actions: Actions = {
 		if (!createCard(db, params.id, columnId, parsed.data)) error(404, 'Column not found');
 		return { addCard: { columnId, added: true } };
 	},
-	moveCard: async ({ request, params }) => {
-		const form = await request.formData();
-		const index = Number(formText(form, 'index'));
-		if (!Number.isInteger(index) || index < 0) return fail(400, { moveCard: 'Bad position' });
-		const moved = moveCard(
-			db,
-			params.id,
-			formText(form, 'cardId'),
-			formText(form, 'columnId'),
-			index
-		);
-		if (!moved) error(404, 'Card or column not found');
-		return { moveCard: 'ok' };
-	},
+	moveCard: async ({ request, params }) => moveCardAction(db, params.id, await request.formData()),
 	createColumn: async ({ request, params }) => {
 		const form = await request.formData();
 		const parsed = parseColumnForm(form);

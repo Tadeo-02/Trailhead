@@ -16,6 +16,7 @@ All rules on this page are built unless marked **not built yet**.
 
 - A card has a title, notes and an optional due date, and sits at a position in one column.
 - Moving a card renumbers both columns in one transaction.
+- A card can be opened on its own page, which shows everything below: comments, links and labels.
 
 ## Story maps
 
@@ -26,3 +27,39 @@ All rules on this page are built unless marked **not built yet**.
 - Acceptance criteria are stored one per line, without labels; the app numbers them AC-1, AC-2…
 - Cards can be found by story id, so the MCP tools accept `"HU-01"` as the card.
 - Story cards are not ticked off: they stay in their activity column and their `status` changes.
+
+## Comments
+
+- A card has comments, oldest first. A comment is Markdown and has a date. It shows as written by the owner
+  (single user), so agents sign theirs.
+- In the app a comment can be added, edited and deleted. Agents can only add them (`comment_on_card`).
+- Deleting a card deletes its comments.
+- Card comments don't feed Hey! (Message Board comments still do).
+
+## Links
+
+- A card can have one **parent** card (e.g. a ticket that is part of a spec). A card's children are the cards
+  that name it as parent.
+- A card can be **blocked by** any number of other cards.
+- Linked cards are always in the same project. A card can't be its own parent or blocker, and links can't make a
+  loop (A part of B part of A; A blocked by B blocked by A). Trying to answers with an error that says which.
+- A blocker is open until its card is in Done. Not now still counts as open: the owner decides what a dropped
+  blocker means. A card with an open blocker shows as **Blocked** on the board and on its page.
+- Moving cards or deleting a column doesn't change links. Deleting a card removes its links; its children stay,
+  without a parent.
+- Story cards are never moved to Done, so a story used as a blocker stays open. On story maps, use links for
+  parents, or remove a blocker by hand.
+
+## Labels
+
+- A card has any number of free-form labels (e.g. `bug`, `needs-info`, `ready-for-agent`). They are not set up
+  anywhere first: typing one on a card makes it exist.
+- A label is trimmed, lowercase, up to 40 characters, with no commas. A card has each label once.
+- Labels show as chips on the card and its page. The board can be filtered by one label.
+- Labels let one board hold a story map and triage together: the columns stay the activities, labels carry the
+  triage state ([decision 0009](../decisions/0009-card-table-is-the-issue-tracker.md)).
+
+## Card numbers (not built yet)
+
+- Deferred. With online sync, two computers could give out the same `#12` between syncs. Tickets keep a
+  `storyId` (`T-01`) by convention until this is settled.

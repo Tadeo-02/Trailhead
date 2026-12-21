@@ -126,3 +126,77 @@ export function moveId(
 	changed[to] = target;
 	return changed;
 }
+
+export const LABEL_MAX = 40;
+
+/**
+ * Check and clean a card's labels: trimmed, lowercase, blanks dropped, each once,
+ * in the order given. Commas aren't allowed, since the app's form separates labels with them.
+ */
+export function parseLabels(list: readonly string[]): ParseResult<{ labels: string[] }> {
+	const labels: string[] = [];
+	for (const raw of list) {
+		const label = raw.trim().toLowerCase();
+		if (label === '') continue;
+		if (label.includes(','))
+			return { ok: false, errors: { labels: `"${raw.trim()}": a label can't contain a comma.` } };
+		if (label.length > LABEL_MAX)
+			return {
+				ok: false,
+				errors: { labels: `"${raw.trim()}": keep labels under ${LABEL_MAX} characters.` }
+			};
+		if (!labels.includes(label)) labels.push(label);
+	}
+	return { ok: true, data: { labels } };
+}
+
+/** Read the labels of the card form: one text field, labels separated by commas. */
+export function parseLabelsForm(form: FormData): ParseResult<{ labels: string[] }> {
+	const value = form.get('labels');
+	return parseLabels(typeof value === 'string' ? value.split(',') : []);
+}
+
+/** A label as typed into a filter or a link: cleaned the same way, or null when blank. */
+export function labelKey(value: string | null | undefined): string | null {
+	const label = value?.trim().toLowerCase() ?? '';
+	return label === '' ? null : label;
+}
+
+/**
+ * Would linking `from` to each of `to` make a loop, given the links that exist?
+ * `links` maps a card id to the ids it already points at (its parent, or its blockers).
+ * Returns the first id in `to` that leads back to `from` (or is `from`), else null.
+ */
+export function findLoop(
+	links: ReadonlyMap<string, readonly string[]>,
+	from: string,
+	to: readonly string[]
+): string | null {
+	for (const start of to) {
+		const seen = new Set<string>();
+		const stack = [start];
+		while (stack.length > 0) {
+			const id = stack.pop()!;
+			if (id === from) return start;
+			if (seen.has(id)) continue;
+			seen.add(id);
+			stack.push(...(links.get(id) ?? []));
+		}
+	}
+	return null;
+}
+
+/**
+ * Turn a drop place counted among the cards shown (a filtered column) into a place in
+ * the whole column: just before the shown card it landed on, or just after the last shown
+ * card. `allIds` and `shownIds` are in column order and leave out the card being moved.
+ */
+export function fullIndex(
+	allIds: readonly string[],
+	shownIds: readonly string[],
+	index: number
+): number {
+	if (shownIds.length === 0) return allIds.length;
+	if (index < shownIds.length) return allIds.indexOf(shownIds[Math.max(0, index)]);
+	return allIds.indexOf(shownIds[shownIds.length - 1]) + 1;
+}

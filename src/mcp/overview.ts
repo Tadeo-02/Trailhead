@@ -70,7 +70,11 @@ export function projectOverview(db: Db, project: ProjectWithTools, today: string
 				const status = c.status ? ` — ${c.status}` : '';
 				const ac = criteriaList(c.criteria).length;
 				const criteria = ac ? ` (${ac} AC)` : '';
-				out.push(`- ${cardLabel(c)}${status}${criteria}${due(c.dueOn)}${id(c.id)}`);
+				const labels = c.labels.map((l) => ` #${l}`).join('');
+				const blocked = c.blocked ? ' [blocked]' : '';
+				out.push(
+					`- ${cardLabel(c)}${blocked}${labels}${status}${criteria}${due(c.dueOn)}${id(c.id)}`
+				);
 			}
 			if (shown.length < column.cards.length)
 				out.push(`- …and ${column.cards.length - shown.length} more`);

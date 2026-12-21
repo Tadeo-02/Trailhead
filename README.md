@@ -246,13 +246,15 @@ GitHub Actions runs lint, type check, tests with coverage and the build on every
 
 ## Routes
 
-| Path                      | Page                                        |
-| ------------------------- | ------------------------------------------- |
-| `/`                       | Home: pinned projects, then all projects    |
-| `/lineup`                 | All projects on a 12-week timeline          |
-| `/sync`                   | Online sync status and Sync now             |
-| `/projects/new`           | Create a project and pick its tools         |
-| `/projects/[id]`          | Project page with its switched-on tools     |
-| `/projects/[id]/settings` | Rename, switch tools on/off, delete         |
-| `/projects/[id]/[tool]`   | Placeholder until a tool gets its own route |
-| `/projects/[id]/docs`     | Docs & Files: folders, docs, uploads, links |
+| Path                                  | Page                                             |
+| ------------------------------------- | ------------------------------------------------ |
+| `/`                                   | Home: pinned projects, then all projects         |
+| `/lineup`                             | All projects on a 12-week timeline               |
+| `/sync`                               | Online sync status and Sync now                  |
+| `/projects/new`                       | Create a project and pick its tools              |
+| `/projects/[id]`                      | Project page with its switched-on tools          |
+| `/projects/[id]/settings`             | Rename, switch tools on/off, delete              |
+| `/projects/[id]/[tool]`               | Placeholder until a tool gets its own route      |
+| `/projects/[id]/docs`                 | Docs & Files: folders, docs, uploads, links      |
+| `/projects/[id]/cards`                | Card Table; `?label=bug` shows one label's cards |
+| `/projects/[id]/cards/items/[cardId]` | One card: fields, labels, links, comments        |
