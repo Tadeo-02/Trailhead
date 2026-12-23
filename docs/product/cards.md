@@ -6,11 +6,25 @@ All rules on this page are built unless marked **not built yet**.
 
 - Every board has three built-in columns: Triage, Done and Not now. They are created the first time the board
   loads, can be renamed, and can't be moved or deleted.
-- Columns show left to right: Triage, the custom columns in order, Done, Not now.
+- Columns keep one order in the data, and agents read them in it: Triage, the custom columns in order, Done, Not
+  now. The board's layout (below) only changes how they are shown.
 - Custom columns can be added, renamed, moved among the custom columns, and deleted. Deleting one moves its cards
   to the bottom of Triage; cards are never lost with a column.
 - New cards go to Triage unless a column is named. New bugs and ideas an agent notices go to Triage, not
   straight into a working column.
+
+## Board layout
+
+- Triage runs across the top of the board. Its cards sit side by side and wrap onto more rows.
+- An empty Triage shrinks to one line. A card can still be dropped on it.
+- The custom columns sit below Triage, side by side. When they don't fit, that row scrolls sideways on its own;
+  the rest of the board stays put.
+- Done and Not now are narrow strips on the right, always in view however many columns there are. Done comes
+  first, then Not now. Each strip shows its name and card count.
+- A strip opens with a click to show its cards, and folds back with a click. Both start folded. A card can be
+  dropped on a strip while it is folded; it goes to the bottom of that column.
+- A card dropped in Triage lands where the drop line showed, and keeps that place after a reload.
+- On a narrow window the sections stack: Triage, then the custom columns, then the strips. Nothing is cut off.
 
 ## Cards
 
