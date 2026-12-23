@@ -11,5 +11,6 @@ the working agreement under it says when to move cards. The rules themselves are
 - Read `get_project_overview` before changing anything.
 - Read one ticket with `get_card`, by its story id (`T-01`). Tickets keep a `storyId` by convention.
 - When you start a card, move it to "In progress". Move it to Done only when its work is merged or verified.
-- Progress and decisions go in `comment_on_card`, signed, never into `notes`.
+- Use `comment_on_card` for progress and decisions instead of rewriting `notes`, which `update_card` replaces
+  whole. Comments show as the owner's, so agents sign theirs.
 - New bugs or ideas go to Triage.
