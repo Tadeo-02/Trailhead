@@ -17,8 +17,11 @@ and `start.js` runs it through `tsx`.
 - There are no delete tools, and a test checks that no tool name starts with `delete`
   ([decision 0003](../decisions/0003-no-delete-tools-for-agents.md)). Deleting, renaming projects and switching
   tools on or off stay in the app.
-- Every tool takes `project` as an id or a name (case-insensitive, a unique part works). Lists, columns, categories
-  and story ids can be named too. A name that matches nothing or several things answers with the options.
+- `create_project` makes a new project from a name, and optionally a description and dates, with the same checks as
+  the app's form. Every tool starts switched on.
+- Tools that work in one project take `project` as an id or a name (case-insensitive, a unique part works). Lists,
+  columns, categories and story ids can be named too. A name that matches nothing or several things answers with
+  the options.
 - A tool for something switched off in the project answers with an error saying so (`requireTool`).
 - Tool inputs go through the same `parse*Form` validation as the web forms (via `formOf`), and the same data
   functions ([decision 0002](../decisions/0002-one-data-layer-for-web-and-mcp.md)).

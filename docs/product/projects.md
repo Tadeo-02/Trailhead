@@ -6,6 +6,7 @@ All rules on this page are built unless marked **not built yet**.
 
 - A project has a name (required), a description, and optional start and end dates.
 - An end date needs a start date, and can't come before it. No end date means the project is ongoing.
+- The owner makes projects in the app, and agents can make them through the MCP server (`create_project`).
 - Deleting a project deletes everything in it (cascade) and its uploaded files on disk. Only the app can do it,
   from the project's settings, never an agent.
 - Home lists pinned projects first (by name), then the rest, newest first.

@@ -58,7 +58,7 @@ import {
 } from '#lib/server/checkins.ts';
 import { addToHill, getHill, moveOnHill } from '#lib/server/hill.ts';
 import { getHistory } from '#lib/server/history.ts';
-import { createProjectStore } from '#lib/server/project-store.ts';
+import { createProjectStore, parseProjectForm, type Project } from '#lib/server/project-store.ts';
 import {
 	criteriaList,
 	criteriaText,
@@ -74,6 +74,7 @@ import { parseCommentForm, parseMessageForm } from '#lib/messages.ts';
 import { parseEntryForm } from '#lib/schedule.ts';
 import { addDays, isIsoDate, localIsoDate, parseListForm, parseTodoForm } from '#lib/todos.ts';
 import { hillPhase, PHASE_LABEL } from '#lib/hill.ts';
+import type { ToolKey } from '#lib/tools.ts';
 import { projectOverview } from './overview.ts';
 import {
 	ToolError,
@@ -102,7 +103,8 @@ const TEXT_EXTENSIONS =
 	/\.(md|markdown|txt|json|ya?ml|toml|csv|tsv|xml|html?|css|js|mjs|cjs|ts|tsx|jsx|svelte|py|rs|go|sh|sql|env\.example|log|ini)$/i;
 
 const INSTRUCTIONS = `Trailhead is the person's project manager for their software projects.
-Start with list_projects, or get_project_overview for one project: it shows to-do lists, the
+Start with list_projects, or get_project_overview for one project (create_project makes a new
+one when the person asks for it). The overview shows to-do lists, the
 card table, upcoming schedule, recent messages, docs and check-ins, with the ids the other
 tools take. Projects, lists, columns and categories can also be named instead of using ids.
 Typical loop: read the overview, pick up a card or to-do, move the card to the column for
@@ -120,6 +122,19 @@ const projectArg = z
 const dateArg = z.string().describe('Date as YYYY-MM-DD.');
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+
+/** A project as agents see it. */
+function projectView(p: Project, tools: ToolKey[]) {
+	return {
+		id: p.id,
+		name: p.name,
+		description: p.description,
+		pinned: p.pinned,
+		startsOn: p.startsOn,
+		endsOn: p.endsOn,
+		tools
+	};
+}
 
 /** A card as agents see it: acceptance criteria as a list, in order (AC-1 first). */
 function cardView(c: Card) {
@@ -295,17 +310,37 @@ export function createTrailheadServer({
 		() =>
 			run(() =>
 				jsonResult(
-					projects.listProjects().map((p) => ({
-						id: p.id,
-						name: p.name,
-						description: p.description,
-						pinned: p.pinned,
-						startsOn: p.startsOn,
-						endsOn: p.endsOn,
-						tools: enabledTools(projects.getProject(p.id)!)
-					}))
+					projects
+						.listProjects()
+						.map((p) => projectView(p, enabledTools(projects.getProject(p.id)!)))
 				)
 			)
+	);
+
+	server.registerTool(
+		'create_project',
+		{
+			title: 'Create project',
+			description:
+				'Make a new project, with every tool switched on. Use it only when the person asks for a new project, and check list_projects first so you do not make a second one for the same work. Only the person can rename or delete it, or switch its tools off, in the app.',
+			inputSchema: z.object({
+				name: z.string().describe('Project name, up to 100 characters.'),
+				description: z
+					.string()
+					.optional()
+					.describe('What the project is about, up to 500 characters.'),
+				startsOn: dateArg.optional().describe('First day of the project, as YYYY-MM-DD.'),
+				endsOn: dateArg
+					.optional()
+					.describe('Last day of the project, as YYYY-MM-DD. Needs startsOn; leave out if ongoing.')
+			}),
+			annotations: WRITE
+		},
+		(input) =>
+			run(() => {
+				const created = projects.createProject(valid(parseProjectForm(formOf(input))));
+				return jsonResult(projectView(created, enabledTools(projects.getProject(created.id)!)));
+			})
 	);
 
 	server.registerTool(

@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
+import { TOOL_KEYS } from '#lib/tools.ts';
 import { createTestDb } from '#lib/server/db/test-db.ts';
 import { createProjectStore } from '#lib/server/project-store.ts';
 import { createList, createTodo } from '#lib/server/todos.ts';
@@ -53,6 +54,56 @@ describe('Trailhead MCP server', () => {
 		const projects = (await call('list_projects')).json() as { name: string; tools: string[] }[];
 		expect(projects.map((p) => p.name).sort()).toEqual(['Trailhead', 'Website']);
 		expect(projects.find((p) => p.name === 'Website')!.tools).toEqual(['todos']);
+	});
+
+	it('creates a project with every tool on, ready for the other tools', async () => {
+		const { call } = await setup();
+		const created = (
+			await call('create_project', {
+				name: '  Mobile app ',
+				description: 'The phone client',
+				startsOn: '2026-12-14',
+				endsOn: '2027-01-31'
+			})
+		).json() as { id: string };
+		expect(created).toMatchObject({
+			name: 'Mobile app',
+			description: 'The phone client',
+			startsOn: '2026-12-14',
+			endsOn: '2027-01-31',
+			tools: TOOL_KEYS
+		});
+		expect((await call('list_projects')).json()).toContainEqual(created);
+
+		const card = await call('add_card', { project: 'mobile', title: 'First ticket' });
+		expect(card.isError).toBe(false);
+	});
+
+	it('creates a project from just a name', async () => {
+		const { call } = await setup();
+		expect((await call('create_project', { name: 'Ideas' })).json()).toMatchObject({
+			name: 'Ideas',
+			description: null,
+			startsOn: null,
+			endsOn: null
+		});
+	});
+
+	it('checks a new project like the app form does, and saves nothing when it is wrong', async () => {
+		const { call } = await setup();
+		const wrong: [Record<string, string>, string][] = [
+			[{ name: '  ' }, 'Give the project a name.'],
+			[{ name: 'x'.repeat(101) }, 'Keep the name under'],
+			[{ name: 'Ideas', startsOn: '2026-02-30' }, 'startsOn'],
+			[{ name: 'Ideas', endsOn: '2026-12-20' }, 'Add a start date too.'],
+			[{ name: 'Ideas', startsOn: '2026-12-20', endsOn: '2026-12-19' }, 'endsOn']
+		];
+		for (const [args, problem] of wrong) {
+			const result = await call('create_project', args);
+			expect(result.isError).toBe(true);
+			expect(result.text).toContain(problem);
+		}
+		expect((await call('list_projects')).json()).toHaveLength(2);
 	});
 
 	it('finds projects, lists and columns by name', async () => {

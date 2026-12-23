@@ -72,14 +72,16 @@ and comment on the related message or answer today's check-in with what changed.
 
 ### Tools
 
-Every tool takes `project` as an id or a name ("trailhead", or any unique part
-of the name). Lists, card columns and message categories can also be named.
+Tools that work in one project take `project` as an id or a name ("trailhead",
+or any unique part of the name). Lists, card columns and message categories can
+also be named.
 Dates are `YYYY-MM-DD` in local time. Tools for something switched off in the
 project's settings answer with an error saying so.
 
 | Tool                   | What it does                                                          |
 | ---------------------- | --------------------------------------------------------------------- |
 | `list_projects`        | All projects, with dates and switched-on tools                        |
+| `create_project`       | New project with a name, description and dates; every tool starts on  |
 | `get_project_overview` | Markdown brief of one project, with ids: **read this first**          |
 | `get_agenda`           | Overdue and upcoming to-dos plus waiting check-ins, across projects   |
 | `list_todos`           | To-do lists with their to-dos and notes                               |
