@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	boardSections,
 	cardLabel,
+	DROP_AT_BOTTOM,
+	dropRequest,
 	dropMark,
 	criteriaList,
 	criteriaText,
@@ -220,6 +223,11 @@ describe('wrapDropAt', () => {
 		expect(wrapDropAt(boxes, 400, 90)).toEqual({ index: 5, lineAfter: true });
 	});
 
+	it('lands at the very start when the pointer is above the first row, as over the header', () => {
+		expect(wrapDropAt(boxes, 400, -40)).toEqual({ index: 0, lineAfter: false });
+		expect(wrapDropAt(boxes, 190, -1)).toEqual({ index: 0, lineAfter: false });
+	});
+
 	it('picks the row by height, counting the gap between rows with the row below', () => {
 		// y 65 is below the first row's tallest card (60) but above the second row (70).
 		expect(wrapDropAt(boxes, 20, 65)).toEqual({ index: 3, lineAfter: false });
@@ -249,5 +257,51 @@ describe('dropMark', () => {
 
 	it('draws no line in an empty list', () => {
 		expect(dropMark([], { index: 0, lineAfter: false })).toBeNull();
+	});
+});
+
+describe('boardSections', () => {
+	const col = (kind: string, id: string) => ({ kind, id });
+
+	it('splits the board into Triage, the custom columns in order, and the strips Done then Not now', () => {
+		const sections = boardSections([
+			col('triage', 't'),
+			col('custom', 'c1'),
+			col('custom', 'c2'),
+			col('done', 'd'),
+			col('not_now', 'n')
+		]);
+		expect(sections.triage?.id).toBe('t');
+		expect(sections.customColumns.map((c) => c.id)).toEqual(['c1', 'c2']);
+		expect(sections.strips.map((c) => c.id)).toEqual(['d', 'n']);
+	});
+
+	it('puts Done before Not now whatever order they come in', () => {
+		const sections = boardSections([col('not_now', 'n'), col('done', 'd'), col('triage', 't')]);
+		expect(sections.strips.map((c) => c.kind)).toEqual(['done', 'not_now']);
+		expect(sections.customColumns).toEqual([]);
+	});
+
+	it('copes with a board that has no columns yet', () => {
+		expect(boardSections([])).toEqual({ triage: undefined, customColumns: [], strips: [] });
+	});
+});
+
+describe('dropRequest', () => {
+	it('sends the place shown and the label filter for an open column', () => {
+		expect(dropRequest(false, 2, 'bug')).toEqual({ index: 2, label: 'bug' });
+		expect(dropRequest(false, 0, null)).toEqual({ index: 0, label: null });
+	});
+
+	it('sends a folded strip drop to the bottom of the whole column, without the label filter', () => {
+		expect(dropRequest(true, 2, 'bug')).toEqual({ index: DROP_AT_BOTTOM, label: null });
+	});
+
+	it('lands a bottom drop after every card in the column', () => {
+		const { index } = dropRequest(true, 0, null);
+		expect(moveId({ d: ['1', '2'], t: ['x'] }, 'x', 'd', index)).toEqual({
+			t: [],
+			d: ['1', '2', 'x']
+		});
 	});
 });

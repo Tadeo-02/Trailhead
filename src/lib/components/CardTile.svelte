@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import DueBadge from './DueBadge.svelte';
-	import { criteriaList } from '#lib/cards.ts';
+	import { criteriaList, type DropSide } from '#lib/cards.ts';
 	import type { Card } from '#lib/server/db/schema.ts';
 
 	let {
@@ -21,7 +21,7 @@
 		done?: boolean;
 		dragging?: boolean;
 		/** In a list that wraps (Triage), the drop line shows on this side of the card. */
-		drop?: 'before' | 'after';
+		drop?: DropSide;
 		ondragstart: (event: DragEvent) => void;
 		ondragend: () => void;
 	} = $props();

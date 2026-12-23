@@ -209,6 +209,9 @@ export interface Box {
 	bottom: number;
 }
 
+/** Which side of a card the drop line shows on. */
+export type DropSide = 'before' | 'after';
+
 /**
  * Where a drop lands in a list of cards. `index` counts the cards other than the one being
  * moved. `lineAfter` means the drop line shows after the card before `index` (the end of a
@@ -222,11 +225,13 @@ export interface DropSpot {
 /**
  * Where a card dropped at `x`, `y` lands among cards that sit side by side and wrap onto
  * rows, like Triage. `boxes` are the cards in column order, leaving out the card being moved.
- * The pointer picks a row by height (the gap under a row counts with the row below), then a
- * place in it: before the first card whose middle is right of the pointer, else at the row's end.
+ * Above the first row it lands at the start. Otherwise the pointer picks a row by height (the
+ * gap under a row counts with the row below), then a place in it: before the first card whose
+ * middle is right of the pointer, else at the row's end.
  */
 export function wrapDropAt(boxes: readonly Box[], x: number, y: number): DropSpot {
-	if (boxes.length === 0) return { index: 0, lineAfter: false };
+	// Nothing there, or the pointer is above the first row (over Triage's head): the very start.
+	if (boxes.length === 0 || y < boxes[0].top) return { index: 0, lineAfter: false };
 
 	// Rows of card indexes: a card starts a new row when it sits wholly below the row so far.
 	const rows: { first: number; last: number; bottom: number }[] = [];
@@ -253,8 +258,39 @@ export function wrapDropAt(boxes: readonly Box[], x: number, y: number): DropSpo
 export function dropMark(
 	ids: readonly string[],
 	spot: DropSpot
-): { id: string; side: 'before' | 'after' } | null {
+): { id: string; side: DropSide } | null {
 	if (!spot.lineAfter && spot.index < ids.length) return { id: ids[spot.index], side: 'before' };
 	const id = ids[Math.min(spot.index, ids.length) - 1];
 	return id === undefined ? null : { id, side: 'after' };
+}
+
+/**
+ * The board's sections as shown: Triage across the top, the custom columns in order below it,
+ * and the strips on the right, Done first, then Not now. Display only: the columns keep their
+ * kinds and their order in the data.
+ */
+export function boardSections<T extends { kind: string }>(
+	columns: readonly T[]
+): { triage: T | undefined; customColumns: T[]; strips: T[] } {
+	return {
+		triage: columns.find((c) => c.kind === 'triage'),
+		customColumns: columns.filter((c) => c.kind === 'custom'),
+		strips: (['done', 'not_now'] as const).flatMap((kind) => columns.filter((c) => c.kind === kind))
+	};
+}
+
+/** A place past any column's end; moving a card there puts it at the bottom. */
+export const DROP_AT_BOTTOM = Number.MAX_SAFE_INTEGER;
+
+/**
+ * What a drop sends to the server. A card dropped on a folded strip goes to the bottom of the
+ * whole column, so it sends no label filter. Otherwise the place shown (counted among the cards
+ * on screen) and the label filter, if any, so the server can place it in the whole column.
+ */
+export function dropRequest(
+	folded: boolean,
+	index: number,
+	label: string | null
+): { index: number; label: string | null } {
+	return folded ? { index: DROP_AT_BOTTOM, label: null } : { index, label };
 }
