@@ -10,21 +10,22 @@ code must work.
 
 ## Pages
 
-| Page                                           | Read it when you…                                          |
-| ---------------------------------------------- | ---------------------------------------------------------- |
-| [standards.md](standards.md)                   | write code, change the schema, commit or push              |
-| [product/glossary.md](product/glossary.md)     | meet a word you don't know (triage, hill, round, story…)   |
-| [product/projects.md](product/projects.md)     | touch projects, the tool catalog, tool order, Home, Lineup |
-| [product/todos.md](product/todos.md)           | touch to-dos, to-do lists or hill charts                   |
-| [product/cards.md](product/cards.md)           | touch the Card Table, columns or story maps                |
-| [product/messages.md](product/messages.md)     | touch the Message Board, comments or Markdown rendering    |
-| [product/docs-files.md](product/docs-files.md) | touch Docs & Files: folders, docs, uploads, links          |
-| [product/schedule.md](product/schedule.md)     | touch the Schedule, project dates or the iCal feed         |
-| [product/checkins.md](product/checkins.md)     | touch check-in questions, cadences or answers              |
-| [product/hey.md](product/hey.md)               | touch the Hey! inbox, read state or quiet hours            |
-| [product/history.md](product/history.md)       | touch Version history or the GitHub sync                   |
-| [product/mcp.md](product/mcp.md)               | add or change an MCP tool, or anything agents can reach    |
-| [decisions/](decisions/)                       | want to change something big: check why it is that way     |
+| Page                                               | Read it when you…                                          |
+| -------------------------------------------------- | ---------------------------------------------------------- |
+| [standards.md](standards.md)                       | write code, change the schema, commit or push              |
+| [product/glossary.md](product/glossary.md)         | meet a word you don't know (triage, hill, round, story…)   |
+| [product/projects.md](product/projects.md)         | touch projects, the tool catalog, tool order, Home, Lineup |
+| [product/todos.md](product/todos.md)               | touch to-dos, to-do lists or hill charts                   |
+| [product/cards.md](product/cards.md)               | touch the Card Table, columns or story maps                |
+| [product/messages.md](product/messages.md)         | touch the Message Board, comments or Markdown rendering    |
+| [product/docs-files.md](product/docs-files.md)     | touch Docs & Files: folders, docs, uploads, links          |
+| [product/schedule.md](product/schedule.md)         | touch the Schedule, project dates or the iCal feed         |
+| [product/checkins.md](product/checkins.md)         | touch check-in questions, cadences or answers              |
+| [product/hey.md](product/hey.md)                   | touch the Hey! inbox, read state or quiet hours            |
+| [product/history.md](product/history.md)           | touch Version history or the GitHub sync                   |
+| [product/mcp.md](product/mcp.md)                   | add or change an MCP tool, or anything agents can reach    |
+| [agents/issue-tracker.md](agents/issue-tracker.md) | read, create or move tickets on the Card Table             |
+| [decisions/](decisions/)                           | want to change something big: check why it is that way     |
 
 ## Other docs
 
