@@ -10,6 +10,7 @@
 		today,
 		done = false,
 		dragging = false,
+		drop,
 		ondragstart,
 		ondragend
 	}: {
@@ -19,6 +20,8 @@
 		today: string;
 		done?: boolean;
 		dragging?: boolean;
+		/** In a list that wraps (Triage), the drop line shows on this side of the card. */
+		drop?: 'before' | 'after';
 		ondragstart: (event: DragEvent) => void;
 		ondragend: () => void;
 	} = $props();
@@ -26,7 +29,16 @@
 	const criteria = $derived(criteriaList(item.criteria).length);
 </script>
 
-<li class="card" class:dragging class:done draggable="true" {ondragstart} {ondragend}>
+<li
+	class="card"
+	class:dragging
+	class:done
+	class:drop-before={drop === 'before'}
+	class:drop-after={drop === 'after'}
+	draggable="true"
+	{ondragstart}
+	{ondragend}
+>
 	<a
 		class="title"
 		href={resolve('/projects/[id]/cards/items/[cardId]', { id: projectId, cardId: item.id })}
@@ -58,6 +70,7 @@
 
 <style>
 	.card {
+		position: relative;
 		list-style: none;
 		background: var(--surface);
 		border: 1px solid var(--border-soft);
@@ -71,6 +84,23 @@
 	}
 	.card.dragging {
 		opacity: 0.4;
+	}
+	/* The drop line sits in the gap beside the card, so showing it doesn't move other cards. */
+	.card.drop-before::before,
+	.card.drop-after::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 3px;
+		border-radius: 2px;
+		background: var(--accent);
+	}
+	.card.drop-before::before {
+		left: calc(var(--space) * -0.5 - 3px);
+	}
+	.card.drop-after::after {
+		right: calc(var(--space) * -0.5 - 3px);
 	}
 	.title {
 		display: block;

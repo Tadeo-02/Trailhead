@@ -11,7 +11,7 @@ export const BUILT_IN_COLUMNS: { kind: Exclude<ColumnKind, 'custom'>; name: stri
 	{ kind: 'not_now', name: 'Not now' }
 ];
 
-/** Columns left to right: Triage, the custom ones in order, Done, then Not now. */
+/** Columns in data order: Triage, the custom ones in order, Done, then Not now. */
 const KIND_ORDER: Record<ColumnKind, number> = { triage: 0, custom: 1, done: 2, not_now: 3 };
 
 export function sortColumns<T extends { kind: string; position: number }>(columns: T[]): T[] {
@@ -199,4 +199,62 @@ export function fullIndex(
 	if (shownIds.length === 0) return allIds.length;
 	if (index < shownIds.length) return allIds.indexOf(shownIds[Math.max(0, index)]);
 	return allIds.indexOf(shownIds[shownIds.length - 1]) + 1;
+}
+
+/** A card's place on screen, as `getBoundingClientRect()` gives it. */
+export interface Box {
+	left: number;
+	right: number;
+	top: number;
+	bottom: number;
+}
+
+/**
+ * Where a drop lands in a list of cards. `index` counts the cards other than the one being
+ * moved. `lineAfter` means the drop line shows after the card before `index` (the end of a
+ * row) instead of before the card at `index`.
+ */
+export interface DropSpot {
+	index: number;
+	lineAfter: boolean;
+}
+
+/**
+ * Where a card dropped at `x`, `y` lands among cards that sit side by side and wrap onto
+ * rows, like Triage. `boxes` are the cards in column order, leaving out the card being moved.
+ * The pointer picks a row by height (the gap under a row counts with the row below), then a
+ * place in it: before the first card whose middle is right of the pointer, else at the row's end.
+ */
+export function wrapDropAt(boxes: readonly Box[], x: number, y: number): DropSpot {
+	if (boxes.length === 0) return { index: 0, lineAfter: false };
+
+	// Rows of card indexes: a card starts a new row when it sits wholly below the row so far.
+	const rows: { first: number; last: number; bottom: number }[] = [];
+	boxes.forEach((box, i) => {
+		const row = rows.at(-1);
+		if (row && box.top < row.bottom) {
+			row.last = i;
+			row.bottom = Math.max(row.bottom, box.bottom);
+		} else rows.push({ first: i, last: i, bottom: box.bottom });
+	});
+
+	const row = rows.find((r) => y < r.bottom) ?? rows.at(-1)!;
+	for (let i = row.first; i <= row.last; i++) {
+		const box = boxes[i];
+		if (x < (box.left + box.right) / 2) return { index: i, lineAfter: false };
+	}
+	return { index: row.last + 1, lineAfter: true };
+}
+
+/**
+ * Which card shows the drop line for `spot`, and on which side. `ids` are the cards in order,
+ * leaving out the card being moved. Null when there is no card to draw it on.
+ */
+export function dropMark(
+	ids: readonly string[],
+	spot: DropSpot
+): { id: string; side: 'before' | 'after' } | null {
+	if (!spot.lineAfter && spot.index < ids.length) return { id: ids[spot.index], side: 'before' };
+	const id = ids[Math.min(spot.index, ids.length) - 1];
+	return id === undefined ? null : { id, side: 'after' };
 }
