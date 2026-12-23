@@ -62,9 +62,14 @@ and code with the same tokens. Write/preview editing uses `MarkdownField.svelte`
 
 ## Wide views
 
-The Card Table board breaks out of `.wrap` to the full window width and
-scrolls sideways, with its first column lined up with the page content.
-`body` clips horizontal overflow so only the board scrolls.
+The Card Table board breaks out of `.wrap` to the full window width, lined
+up with the page content. Triage runs across the top with its cards
+wrapping in rows; the drop line there is a 3px `--accent` bar in the gap
+beside a card, so it doesn't push cards around. Below it, only the row of
+custom columns scrolls sideways. Done and Not now sit on the right as
+folded strips (count above the name, written top to bottom) that open into
+a column on click. Under 720px the sections stack and the strips lie flat.
+`body` clips horizontal overflow so only the custom row scrolls.
 
 Story cards show their story id in small bold `--tool` text above the title,
 a side note with a 2px `--pin` left rule, and a `--success` outlined pill for
